@@ -32,6 +32,7 @@ import {
 import type { MarkdownThemeName } from "../ThemeProvider";
 import { isPrimaryModifierPressed } from "@/lib/app-helpers";
 import { getAiSlashCommandStart } from "@/lib/editor-shortcuts";
+import { convertTodoSyntaxLine } from "@edgeever/shared";
 import { lightMarkdownHighlightStyles } from "@/lib/markdown-source-highlight";
 import { cn } from "@/lib/utils";
 import { editorFontLoadState } from "@/lib/editor-catalog-fonts";
@@ -360,6 +361,33 @@ export const MarkdownSourceEditor = forwardRef<MarkdownSourceEditorRef, Markdown
           event.preventDefault();
           onLinkShortcut?.();
           return;
+        }
+
+        if (
+          event.key === "Enter"
+          && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+          && !(event as KeyboardEvent).isComposing
+        ) {
+          const view = cmRef.current?.view;
+          if (view) {
+            const main = view.state.selection.main;
+            if (main.empty) {
+              const line = view.state.doc.lineAt(main.head);
+              if (main.head === line.to) {
+                const converted = convertTodoSyntaxLine(line.text);
+                if (converted) {
+                  event.preventDefault();
+                  const insert = `${converted}\n`;
+                  view.dispatch({
+                    changes: { from: line.from, to: line.to, insert },
+                    selection: { anchor: line.from + insert.length },
+                    scrollIntoView: true,
+                  });
+                  return;
+                }
+              }
+            }
+          }
         }
 
         // AI Slash Command check on single key press

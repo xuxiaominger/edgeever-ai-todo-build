@@ -461,10 +461,28 @@ export const docToMarkdown = (doc: unknown): string => {
   const markdown = markdownManager
     .serialize(serializableDoc as Parameters<typeof markdownManager.serialize>[0])
     .replaceAll(LITERAL_DOLLAR_PLACEHOLDER, "\\$");
-  return properties === null ? markdown : `---\n${properties}\n---\n\n${markdown}`;
+  const readableMarkdown = restoreTaskFieldBrackets(markdown);
+  return properties === null ? readableMarkdown : `---\n${properties}\n---\n\n${readableMarkdown}`;
 };
 
 const LITERAL_DOLLAR_PLACEHOLDER = "\uE000edgeever-dollar\uE001";
+
+const TASK_FIELD_KEYS = new Set([
+  "due", "remind", "scheduled", "start", "completion", "created", "cancelled",
+  "priority", "repeat", "id", "dependsOn", "onCompletion",
+]);
+
+/**
+ * The Markdown serializer escapes a literal `[due:: ...]` as `\[due:: ...\]`.
+ * Task metadata is not a Markdown link, so restore the bracket form on the
+ * serialized path. `contentJson` already holds the actual field text, and this
+ * keeps the on-disk `contentMarkdown` readable by the Tasks plugin too.
+ */
+const restoreTaskFieldBrackets = (markdown: string) =>
+  markdown.replace(
+    /\\\[([A-Za-z][A-Za-z0-9_-]*)::\s*([^\n]*?)\\\]/gu,
+    (whole, key: string, value: string) => TASK_FIELD_KEYS.has(key) ? `[${key}:: ${value}]` : whole,
+  );
 
 /** Preserve dollar pairs that are text rather than inline-math nodes. */
 const protectLiteralDollarPairs = (value: unknown): unknown => {

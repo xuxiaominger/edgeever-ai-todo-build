@@ -29,6 +29,7 @@ import {
   getRichTextAiSelectionReplacement,
   isAiSelectionSnapshotCurrent,
   markdownToDoc,
+  applyTodoSyntaxAtSelection,
   MEMO_CONTENT_STYLE,
   createEdgeEverDocumentExtensions,
   applyImageAlignment,
@@ -857,6 +858,19 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
         isViewer ? "edgeever-editor-content edgeever-viewer-content" : "edgeever-editor-content"
       ),
       transformPastedHTML: (html) => wrapDetailsContentHtml(html),
+      handleKeyDown: (view, event) => {
+        if (
+          view.editable
+          && event.key === "Enter"
+          && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+          && !event.isComposing && event.keyCode !== 229
+          && applyTodoSyntaxAtSelection(view.state, view.dispatch)
+        ) {
+          event.preventDefault();
+          return true;
+        }
+        return false;
+      },
       handleDOMEvents: {
         // Intercept attachment anchors before ProseMirror's later click phase so
         // the embedded file:// WebView never follows relative resource URLs.

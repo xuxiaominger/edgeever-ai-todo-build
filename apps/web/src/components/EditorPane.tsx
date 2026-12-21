@@ -156,6 +156,7 @@ import {
   noteProseCssVariables,
   noteProseStyleCssVariables,
   markdownToDoc,
+  applyTodoSyntaxAtSelection,
   normalizeImageGalleries,
   PLUGIN_EMBED_NODE_TYPE,
   pluginEmbedToMarkdown,
@@ -1282,6 +1283,15 @@ const RichEditorPane = ({
       },
       handleKeyDown: (view, event) => {
         if (view.editable) {
+          if (
+            event.key === "Enter"
+            && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
+            && !event.isComposing
+            && applyTodoSyntaxAtSelection(view.state, view.dispatch)
+          ) {
+            event.preventDefault();
+            return true;
+          }
           const headingLevel = headingShortcutLevelFromEvent(event);
           if (
             headingLevel !== null
