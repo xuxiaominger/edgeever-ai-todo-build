@@ -10,7 +10,7 @@ import type { AiDraftIncompleteReason } from "@edgeever/shared/ai-generation";
  * The scope (`instance|user`) is the workspace on this device, so a draft never shows up for
  * another instance or account.
  */
-export type AiBodyDraftAction = "translate" | "improve-writing";
+export type AiBodyDraftAction = "translate" | "improve-writing" | "custom";
 
 /** Where a draft applies, recorded when it was generated. */
 export type AiBodyDraftTarget =

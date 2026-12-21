@@ -113,6 +113,7 @@ const SKILLS = [
   { id: "summarize", command: "/summarize" },
   { id: "improve", command: "/improve" },
   { id: "translate", command: "/translate" },
+  { id: "todo", command: "/todo" },
 ] as const;
 
 type SkillId = (typeof SKILLS)[number]["id"];
@@ -720,7 +721,13 @@ function AiSidebarSession({
   const bodyDraftEnabled = Boolean(aiDraftEditor && memoId && companionAvailable);
   const startBodyDraft = bodyDraft.start;
   const runBodySkill = useCallback((id: SkillId, rest: string, message: string) => {
-    if (!bodyDraftEnabled) return false;
+    if (!bodyDraftEnabled) {
+      if (id === "todo") {
+        setError(t("aiAssistant.configure"));
+        return true;
+      }
+      return false;
+    }
     const command = resolveAiBodyCommand(id, rest);
     if (!command) return false;
     const pin = selectionPin && selectionPin.memoId === memoId ? selectionPin : null;
@@ -728,7 +735,7 @@ function AiSidebarSession({
     // The draft quotes the selection and keeps its own target, so the pinned quote is no longer needed.
     if (pin) onDismissSelectionPin?.();
     return true;
-  }, [bodyDraftEnabled, memoId, onDismissSelectionPin, selectionPin, startBodyDraft]);
+  }, [bodyDraftEnabled, memoId, onDismissSelectionPin, selectionPin, startBodyDraft, t]);
   const [turnFailures, setTurnFailures] = useState<Record<string, string>>({});
   const [useMemory, setUseMemory] = useState(false);
   const [includeCurrentNote, setIncludeCurrentNote] = useState(false);

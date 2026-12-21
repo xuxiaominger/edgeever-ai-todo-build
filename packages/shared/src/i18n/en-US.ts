@@ -2019,11 +2019,13 @@ export const enUS = {
         summarize: "Summarize",
         improve: "Improve writing",
         translate: "Translate",
+        todo: "AI tasks",
       },
       skillPrompts: {
         summarize: "Summarize what I'm looking at and reply with the summary. Do not claim the note was edited. Propose a note edit only if I want the note changed.",
         improve: "Improve the writing of what I'm looking at and reply with the revised text. Do not claim the note was edited. Propose a note edit only if I want the note changed.",
         translate: "Translate what I'm looking at and reply with the translation. Do not claim the note was edited. Propose a note edit only if I want the note changed.",
+        todo: "Turn each /todo line into a Markdown task with its due date and time. Preserve all other content and the original order.",
       },
       slash: {
         summarize: "Summarize the current text",

@@ -2185,12 +2185,14 @@ export const fr = {
       skills: {
         summarize: "Résumer",
         improve: "Améliorer le style",
-        translate: "Traduire"
+        translate: "Traduire",
+        todo: "Tâches AI",
       },
       skillPrompts: {
         summarize: "Résume ce que je regarde et réponds avec le résumé. N'affirme pas que la note a été modifiée. Ne propose une modification de la note que si je souhaite la changer.",
         improve: "Améliore la rédaction de ce que je regarde et réponds avec le texte révisé. N'affirme pas que la note a été modifiée. Ne propose une modification de la note que si je souhaite la changer.",
-        translate: "Traduis ce que je regarde et réponds avec la traduction. N'affirme pas que la note a été modifiée. Ne propose une modification de la note que si je souhaite la changer."
+        translate: "Traduis ce que je regarde et réponds avec la traduction. N'affirme pas que la note a été modifiée. Ne propose une modification de la note que si je souhaite la changer.",
+        todo: "Transforme les lignes commençant par /todo en tâches Markdown avec échéance. Conserve le reste du contenu et l’ordre d’origine.",
       },
       slash: {
         summarize: "Résumer le texte actuel",

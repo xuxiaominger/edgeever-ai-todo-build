@@ -1,4 +1,8 @@
-import { AI_TARGET_LANGUAGES, type AiTargetLanguage } from "@edgeever/shared";
+import {
+  AI_TARGET_LANGUAGES,
+  AI_TODO_INSTRUCTION_PROMPT,
+  type AiTargetLanguage,
+} from "@edgeever/shared";
 import type { AiBodyDraftAction } from "./ai-body-draft-store";
 
 /**
@@ -40,6 +44,13 @@ export const parseAiTargetLanguage = (value: string): AiTargetLanguage | null =>
  */
 export const resolveAiBodyCommand = (skill: string, rest: string): AiBodyCommand | null => {
   const words = rest.trim();
+  if (skill === "todo") {
+    return {
+      action: "custom",
+      instruction: AI_TODO_INSTRUCTION_PROMPT.instruction
+        + (words ? `\n\n用户的额外要求：${words.slice(0, 800)}` : ""),
+    };
+  }
   if (skill === "improve") return { action: "improve-writing", ...(words ? { instruction: words } : {}) };
   if (skill !== "translate") return null;
   const [first = "", ...others] = words.split(/\s+/);

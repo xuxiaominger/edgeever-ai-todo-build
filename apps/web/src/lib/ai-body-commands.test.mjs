@@ -17,6 +17,13 @@ describe("sidebar body commands (#652 PR B)", () => {
     expect(resolveAiBodyCommand("summarize", "")).toBeNull();
   });
 
+  test("/todo becomes a built-in AI task conversion, not an Agent turn", () => {
+    const command = resolveAiBodyCommand("todo", "");
+    expect(command).toMatchObject({ action: "custom" });
+    expect(command?.instruction).toContain("/todo");
+    expect(resolveAiBodyCommand("todo", "晚上按 20:00").instruction).toContain("晚上按 20:00");
+  });
+
   test("languages are recognised by code or common name", () => {
     expect(parseAiTargetLanguage("zh-CN")).toBe("zh-CN");
     expect(parseAiTargetLanguage("Polski")).toBe("pl");

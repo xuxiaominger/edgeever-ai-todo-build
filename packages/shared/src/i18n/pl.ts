@@ -2027,11 +2027,13 @@ export const pl = {
         summarize: "Podsumuj",
         improve: "Popraw styl",
         translate: "Przetłumacz",
+        todo: "Zadania AI",
       },
       skillPrompts: {
         summarize: "Podsumuj to, na co patrzę, i odpowiedz podsumowaniem. Nie twierdź, że notatka została zmieniona. Zaproponuj edycję notatki tylko wtedy, gdy chcę ją zmienić.",
         improve: "Popraw styl tego, na co patrzę, i odpowiedz poprawionym tekstem. Nie twierdź, że notatka została zmieniona. Zaproponuj edycję notatki tylko wtedy, gdy chcę ją zmienić.",
         translate: "Przetłumacz to, na co patrzę, i odpowiedz tłumaczeniem. Nie twierdź, że notatka została zmieniona. Zaproponuj edycję notatki tylko wtedy, gdy chcę ją zmienić.",
+        todo: "Zamień wiersze zaczynające się od /todo na zadania Markdown z terminem. Zachowaj pozostałą treść i kolejność.",
       },
       slash: {
         summarize: "Podsumuj bieżący tekst",
