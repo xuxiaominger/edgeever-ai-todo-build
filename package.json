@@ -57,7 +57,7 @@
     "dev:extension": "vite --config apps/extension/vite.config.ts",
     "prepare:poster:thumbnails": "bun scripts/prepare-poster-thumbnails.mjs",
     "check:poster:thumbnails": "bun scripts/prepare-poster-thumbnails.mjs --check",
-    "build:web": "vite build --config apps/web/vite.config.ts",
+    "build:web": "bun scripts/ensure-productivity-bundle.mjs && vite build --config apps/web/vite.config.ts",
     "build:productivity": "node scripts/build-productivity-bundle.mjs",
     "build:desktop:sidecar": "cargo build --manifest-path crates/desktop-sidecar/Cargo.toml --release",
     "build:desktop": "EDGE_EVER_DESKTOP_BUILD=1 bun run prepare:desktop:icons && bun run build:web && bun run build:desktop:sidecar && bun run --cwd apps/desktop dist",

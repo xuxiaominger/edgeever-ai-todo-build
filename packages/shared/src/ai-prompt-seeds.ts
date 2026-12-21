@@ -423,14 +423,14 @@ export const getDefaultAiPromptSeed = (key: string) =>
 /**
  * A reusable custom instruction installed into every workspace by migration
  * 0119. It is intentionally a custom prompt (not an AI action) so clients that
- * do not run plugins can use the same /todo syntax.
+ * do not run plugins can use the same / syntax.
  */
 export const AI_TODO_INSTRUCTION_PROMPT = {
-  name: "AI 待办（/todo）",
-  description: "把以 /todo 开头的行解析成带截止时间的 Markdown 待办任务",
+  name: "AI 待办（/）",
+  description: "把以 / 开头的行解析成带截止时间的 Markdown 待办任务",
   parameterKind: "none" as const,
   resultMode: "replace" as const,
-  instruction: "把笔记里以 /todo 开头的每一行转换成 Tasks 插件可识别的 Markdown 待办；其他内容保持原样。\n\n当前本地日期：{{date}}（{{weekday}}）\n当前本地时间：{{time}}\n\n规则：\n1. 每行一个任务。只处理允许前置空格的 /todo 行；不要新增、合并、拆分或重排任务。\n2. 删除 /todo 前缀，把时间表达按上面的当前日期和时间解析为绝对日期/时间。例如“明天下午三点”“周五前”“今晚 8 点”“每周一”。没有足够信息时不要猜测日期。\n3. 输出行以 `- [ ] 描述` 开头。有截止时间时追加 `[due:: YYYY-MM-DD HH:mm]`；只有日期时追加 `[due:: YYYY-MM-DD]`。时间用 24 小时制。\n4. 仅当原文明确提及时追加：[remind:: YYYY-MM-DD HH:mm]、[scheduled:: YYYY-MM-DD]、[priority:: highest|high|medium|low|lowest]、[repeat:: …]。\n5. 如果句首的时间词只是安排时间（如“明天下午三点开会”），把“开会”作为任务描述，不要把时间词留在描述里。\n6. 只返回转换后的完整笔记文本；不要代码块、解释或额外标记。没有 /todo 行时原样返回。",
+  instruction: "把笔记里以 / 开头的每一行转换成 Tasks 插件可识别的 Markdown 待办；其他内容保持原样。\n\n当前本地日期：{{date}}（{{weekday}}）\n当前本地时间：{{time}}\n\n规则：\n1. 每行一个任务。只处理允许前置空格的 / 行；不要新增、合并、拆分或重排任务。\n2. 删除 / 前缀，把时间表达按上面的当前日期和时间解析为绝对日期/时间。例如“明天下午三点”“周五前”“今晚 8 点”“每周一”。没有足够信息时不要猜测日期。\n3. 输出行以 `- [ ] 描述` 开头。有截止时间时追加 `[due:: YYYY-MM-DD HH:mm]`；只有日期时追加 `[due:: YYYY-MM-DD]`。时间用 24 小时制。\n4. 仅当原文明确提及时追加：[remind:: YYYY-MM-DD HH:mm]、[scheduled:: YYYY-MM-DD]、[priority:: highest|high|medium|low|lowest]、[repeat:: …]。\n5. 如果句首的时间词只是安排时间（如“明天下午三点开会”），把“开会”作为任务描述，不要把时间词留在描述里。\n6. 只返回转换后的完整笔记文本；不要代码块、解释或额外标记。没有 / 行时原样返回。",
 };
 
 export const aiTodoInstructionPromptId = (workspaceId: string) =>

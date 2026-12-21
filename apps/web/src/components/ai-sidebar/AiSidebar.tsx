@@ -113,7 +113,7 @@ const SKILLS = [
   { id: "summarize", command: "/summarize" },
   { id: "improve", command: "/improve" },
   { id: "translate", command: "/translate" },
-  { id: "todo", command: "/todo" },
+  { id: "todo", command: "/" },
 ] as const;
 
 type SkillId = (typeof SKILLS)[number]["id"];

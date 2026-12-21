@@ -16,6 +16,6 @@ describe("AI todo prompt", () => {
     expect(instruction).not.toContain("{{date}}");
     expect(instruction).not.toContain("{{time}}");
     expect(AI_TODO_INSTRUCTION_PROMPT.resultMode).toBe("replace");
-    expect(AI_TODO_INSTRUCTION_PROMPT.instruction).toContain("/todo");
+    expect(AI_TODO_INSTRUCTION_PROMPT.instruction).toContain("/");
   });
 });

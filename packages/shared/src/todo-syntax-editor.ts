@@ -3,7 +3,7 @@ import { getRichTextAiSelectionReplacement } from "./ai-selection";
 import { convertTodoSyntaxLine } from "./todo-syntax";
 
 /**
- * Apply `/todo` syntax when Enter is pressed in a top-level rich-text paragraph.
+ * Apply `/ ` syntax when Enter is pressed in a top-level rich-text paragraph.
  * The replacement is produced locally from `state.schema`; no AI request is made.
  */
 export const applyTodoSyntaxAtSelection = (

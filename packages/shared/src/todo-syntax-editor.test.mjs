@@ -15,8 +15,8 @@ const createEditor = (text) => {
 };
 
 describe("applyTodoSyntaxAtSelection", () => {
-  test("replaces a /todo paragraph with a task list and leaves a blank next paragraph", () => {
-    const editor = createEditor("/todo 明天 15:00 开会 [remind:: 明天 14:30] [priority:: 高]");
+  test("replaces a / paragraph with a task list and leaves a blank next paragraph", () => {
+    const editor = createEditor("/ 明天 15:00 开会 [remind:: 明天 14:30] [priority:: 高]");
     try {
       editor.commands.setTextSelection(editor.state.doc.content.size - 1);
       const changed = applyTodoSyntaxAtSelection(editor.state, editor.view.dispatch, new Date(2026, 11, 21, 10, 0));
@@ -31,7 +31,7 @@ describe("applyTodoSyntaxAtSelection", () => {
   });
 
   test("does not touch ordinary paragraphs", () => {
-    const editor = createEditor("/todo invalid [priority:: urgent]");
+    const editor = createEditor("/ invalid [priority:: urgent]");
     try {
       editor.commands.setTextSelection(editor.state.doc.content.size - 1);
       expect(applyTodoSyntaxAtSelection(editor.state, editor.view.dispatch, new Date(2026, 11, 21, 10, 0))).toBe(false);

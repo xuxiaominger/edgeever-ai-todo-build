@@ -2192,7 +2192,7 @@ export const es = {
         "summarize": "Resume lo que estoy viendo y responde con el resumen. No afirmes que la nota fue editada. Propón una edición de nota solo si quiero cambiar la nota.",
         "improve": "Mejora la redacción de lo que estoy viendo y responde con el texto corregido. No afirmes que la nota fue editada. Propón una edición de nota solo si quiero cambiar la nota.",
         "translate": "Traduce lo que estoy viendo y responde con la traducción. No afirmes que la nota fue editada. Propón una edición de nota solo si quiero cambiar la nota.",
-        "todo": "Convierte cada línea que empiece por /todo en una tarea Markdown con su fecha y hora. Conserva el resto del contenido y el orden original."
+        "todo": "Convierte cada línea que empiece por / en una tarea Markdown con su fecha y hora. Conserva el resto del contenido y el orden original."
       },
       "slash": {
         "summarize": "Resumir el texto actual",

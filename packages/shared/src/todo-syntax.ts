@@ -1,9 +1,9 @@
 /**
- * Deterministic `/todo` syntax. This parser runs on-device: it never asks an AI
- * provider to guess a date. A line beginning with `/todo` is converted to a
+ * Deterministic slash-task syntax. This parser runs on-device: it never asks an AI
+ * provider to guess a date. A line beginning with `/ ` is converted to a
  * standard Markdown task with Tasks-plugin fields.
  *
- * `/todo 明天 15:00 开会 [remind:: 明天 14:30] [scheduled:: 明天]`
+ * `/ 明天 15:00 开会 [remind:: 明天 14:30] [scheduled:: 明天]`
  * becomes
  * `- [ ] 开会 [scheduled:: 2026-12-22] [due:: 2026-12-22 15:00] [remind:: 2026-12-22 14:30]`.
  */
@@ -424,9 +424,9 @@ export const formatTodoSyntaxTask = (task: TodoSyntaxTask): string => {
   return `- [ ] ${task.description}${fields.length ? ` ${fields.join(" ")}` : ""}`.trimEnd();
 };
 
-/** Convert one `/todo` line. Returns `null` when the line is not valid todo syntax. */
+/** Convert one slash-task line. Returns `null` when the line is not valid todo syntax. */
 export const convertTodoSyntaxLine = (line: string, now = new Date()): string | null => {
-  const match = /^(\s*)\/todo(?:\s+|$)(.*)$/iu.exec(line);
+  const match = /^(\s*)\/(?:\s+|$)(.*)$/u.exec(line);
   if (!match) return null;
   const task = parseTodoSyntax(match[2] ?? "", now);
   return task ? `${match[1] ?? ""}${formatTodoSyntaxTask(task)}` : null;
