@@ -1,0 +1,70 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+!.env.local.example
+!.env.android.local.example
+!.env.local-dev.example
+
+node_modules/
+__pycache__/
+*.py[cod]
+.idea/
+dist/
+!packages/plugin-api/dist/
+!packages/plugin-api/dist/**
+build/
+apps/extension/dist-firefox/
+apps/extension/web-ext-artifacts/
+# Built store packages. Listing screenshots and promo tiles in this folder stay tracked.
+apps/extension/store-assets/*.zip
+release/desktop/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Local generated previews and intermediate media; final assets live in assets/.
+/output/
+
+# Rust sidecar build artifacts.
+target/
+
+.wrangler/
+.wrangler.generated-migrations/
+.wrangler.generated*.toml
+.wrangler.deployment-targets.json
+.dev.vars
+wrangler.local.toml
+
+*.log
+
+# Local release downloads and fork signing material.
+.edgeever-artifacts/
+
+# Android signing material must never be committed.
+*.jks
+*.keystore
+*.p12
+credentials.json
+*-key.pem
+
+# Local HyperFrames video workspace.
+/videos/edgeever-promo/
+/videos/edgeever-launch/
+
+# Local App Review crash dumps / image self-test screenshots.
+.tmp-app-review-crashes/
+
+# Generated Expo iOS tree; store iOS is apps/ios.
+apps/mobile/ios/
+
+# Generated Super Productivity bundle. Rebuild with
+# `node scripts/build-productivity-bundle.mjs --source <super-productivity checkout>`.
+# CI downloads its freshly built artifact before tests and builds.
+/apps/web/public/productivity/
+
+# Local brand concept and research drafts.
+/assets/brand/edgeever-concept-13.png
+/docs/notion-ai-feature-landscape.en-US.md
+/docs/notion-ai-feature-landscape.zh-CN.md

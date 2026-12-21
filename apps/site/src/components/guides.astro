@@ -1,0 +1,149 @@
+---
+import { Icon } from "astro-icon/components";
+import { homeEditorialCopy } from "@/data/home-editorial";
+import { getNotesComparisonCopy, notesComparisonPath } from "@/data/open-source-notes-comparison";
+import { getLocalizedPath, getSiteLocale, siteCopy } from "@/i18n";
+
+const locale = getSiteLocale(Astro.url.pathname);
+const community = homeEditorialCopy[locale].community;
+const guidesCopy = siteCopy[locale].guides;
+const comparison = getNotesComparisonCopy(locale);
+
+const technologies = [
+  { name: "React", icon: "simple-icons:react" },
+  { name: "Cloudflare", icon: "simple-icons:cloudflare" },
+  { name: "Docker", icon: "simple-icons:docker" },
+  { name: "Rust", icon: "simple-icons:rust" },
+  { name: "Electron", icon: "simple-icons:electron" },
+  { name: "Swift", icon: "simple-icons:swift" },
+  { name: "Expo", icon: "simple-icons:expo" },
+  { name: "Bun", icon: "simple-icons:bun" },
+  { name: "Tailwind CSS", icon: "simple-icons:tailwindcss" },
+  { name: "SQLite", icon: "simple-icons:sqlite" },
+  { name: "Hono", icon: "simple-icons:hono" },
+] as const;
+
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
+---
+
+<section class="py-20 sm:py-28">
+  <div class="mx-auto max-w-[960px] px-5 sm:px-6">
+    <!-- Subtle editorial divider line -->
+    <div class="mx-auto mb-20 flex max-w-2xl items-center justify-center gap-4 text-[#DCE1E7]" aria-hidden="true">
+      <div class="h-px flex-1 bg-current" />
+      <svg viewBox="0 0 24 24" fill="none" class="h-5 w-5">
+        <path d="M12 2L14 10L22 12L14 14L12 22L10 14L2 12L10 10L12 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </svg>
+      <div class="h-px flex-1 bg-current" />
+    </div>
+
+    <!-- Centered Community Heading (Bear "Join the community" rhythm) -->
+    <div class="mx-auto max-w-2xl text-center">
+      <h2 class="font-display text-3xl sm:text-4xl md:text-[48px] font-bold tracking-[-0.02em] leading-[1.15] text-ink">
+        {community.heading}
+      </h2>
+      <p class="mt-4 text-base sm:text-lg leading-relaxed text-ink-muted text-balance">
+        {community.subheading}
+      </p>
+
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[15px] font-medium">
+        <a
+          href="https://github.com/tianma-if/edgeever"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          {community.links.github}
+        </a>
+        <span class="text-black/15" aria-hidden="true">/</span>
+        <a
+          href="https://t.me/+GvKYnL37feUwOTNl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          {community.links.telegram}
+        </a>
+        <span class="text-black/15" aria-hidden="true">/</span>
+        <a
+          href="https://github.com/users/tianma-if/projects/1"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          {community.links.roadmap}
+        </a>
+        <span class="text-black/15" aria-hidden="true">/</span>
+        <a
+          href="https://demo.edgeever.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          {community.links.demo}
+        </a>
+      </div>
+    </div>
+
+    <!-- Bear-Style Left-Accent Editorial Guide Grid (No card boxes, clean vertical brand bar) -->
+    <div class="mt-16 grid grid-cols-1 gap-x-12 gap-y-10 sm:grid-cols-2">
+      {
+        guidesCopy.items.map((item) => (
+          <a
+            href={getLocalizedPath(locale, item.href)}
+            class={`group block border-l-2 border-brand/70 pl-5 transition-colors hover:border-brand rounded-r-md ${focusRingClass}`}
+          >
+            <h3 class="font-display text-lg font-bold text-ink transition-colors group-hover:text-brand-text">
+              {item.title}
+            </h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-body">
+              {item.summary}
+            </p>
+            <span class="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-text">
+              <span>{item.cta}</span>
+              <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5">→</span>
+            </span>
+          </a>
+        ))
+      }
+    </div>
+
+    <!-- Featured Showcase & Comparison CTA Row -->
+    <div class="mt-14 flex flex-wrap items-center justify-center gap-3">
+      <a
+        href={getLocalizedPath(locale, "/guides/best-practices")}
+        class={`inline-flex h-11 items-center gap-2 rounded-full bg-surface px-6 text-sm font-semibold text-ink transition-colors hover:bg-surface-strong ${focusRingClass}`}
+      >
+        <Icon name="bx:bx-images" class="h-4 w-4 text-brand" aria-hidden="true" />
+        <span>{community.showcaseCta}</span>
+      </a>
+      {comparison && (
+        <a
+          href={getLocalizedPath(locale, notesComparisonPath)}
+          class={`inline-flex h-11 items-center gap-2 rounded-full border border-black/10 bg-white px-6 text-sm font-medium text-ink-body transition-colors hover:border-black/20 hover:text-ink ${focusRingClass}`}
+        >
+          <span>{comparison.linkLabel}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      )}
+    </div>
+
+    <!-- Quiet Technology Stack Row -->
+    <div class="mt-24 text-center">
+      <p class="text-xs font-medium uppercase tracking-widest text-ink-muted">
+        {community.techHeading}
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-x-7 gap-y-4">
+        {
+          technologies.map((tech) => (
+            <div class="inline-flex items-center gap-2 text-ink-muted transition-colors hover:text-ink">
+              <Icon name={tech.icon} class="h-4 w-4" aria-hidden="true" />
+              <span class="text-xs font-medium">{tech.name}</span>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>

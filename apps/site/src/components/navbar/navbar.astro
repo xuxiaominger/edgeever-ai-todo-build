@@ -1,0 +1,265 @@
+---
+import Dropdown from "./dropdown.astro";
+import LanguageSwitcher from "./language-switcher.astro";
+import { Icon } from "astro-icon/components";
+import { getLocalizedPath, getSiteLocale, siteCopy, type SiteLocale } from "@/i18n";
+
+interface Props {
+  alternateLocales?: readonly SiteLocale[];
+}
+
+const { alternateLocales } = Astro.props;
+
+const locale = getSiteLocale(Astro.url.pathname);
+const copy = siteCopy[locale].nav;
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
+
+const menuitems = [
+  {
+    title: copy.features,
+    path: `${getLocalizedPath(locale, "/")}#features`,
+  },
+  {
+    title: copy.bestPractices,
+    path: getLocalizedPath(locale, "/guides/best-practices"),
+  },
+  {
+    title: copy.deploy,
+    children: [
+      {
+        title: copy.cloudflareDeploy,
+        path: getLocalizedPath(locale, "/blog/ai-agent-deploy-cloudflare"),
+      },
+      {
+        title: copy.dockerDeploy,
+        path: getLocalizedPath(locale, "/docker-deploy"),
+      },
+    ],
+  },
+  {
+    title: copy.blog,
+    path: getLocalizedPath(locale, "/blog"),
+  },
+  {
+    title: copy.contact,
+    path: getLocalizedPath(locale, "/contact"),
+  },
+];
+---
+
+<header class="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-black/[0.06]">
+  <div class="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 px-5 sm:px-6">
+    <!-- Logo Left -->
+    <a
+      href={getLocalizedPath(locale, "/")}
+      class={`flex items-center gap-2.5 select-none rounded-lg py-1 ${focusRingClass}`}
+      aria-label={copy.homeAria}
+    >
+      <img src="/favicon.svg" alt="" class="h-7 w-7 shrink-0" aria-hidden="true" />
+      <span class="font-display text-[17px] font-bold tracking-tight text-ink">
+        EdgeEver
+      </span>
+    </a>
+
+    <!-- Desktop Navigation Center -->
+    <nav class="hidden lg:flex items-center" aria-label={copy.homeAria}>
+      <ul class="flex items-center gap-7">
+        {
+          menuitems.map((item, index) => (
+            <>
+              {item.children && (
+                <Dropdown
+                  title={item.title}
+                  children={item.children}
+                  lastItem={index === menuitems.length - 1}
+                />
+              )}
+
+              {!item.children && (
+                <li>
+                  <a
+                    href={item.path}
+                    class={`py-2 text-[14.5px] font-medium text-ink-body hover:text-brand-text transition-colors whitespace-nowrap rounded-md ${focusRingClass}`}
+                  >
+                    <span>{item.title}</span>
+                  </a>
+                </li>
+              )}
+            </>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <!-- Actions & Hamburger Right -->
+    <div class="flex items-center gap-2.5">
+      <!-- Desktop Only Items -->
+      <div class="hidden lg:flex items-center gap-2.5">
+        <LanguageSwitcher pathname={Astro.url.pathname} alternateLocales={alternateLocales} />
+        <a
+          href="https://github.com/tianma-if/edgeever"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-9 items-center gap-1.5 px-3 text-[13.5px] font-medium text-ink-body hover:text-ink rounded-full hover:bg-surface transition-colors whitespace-nowrap ${focusRingClass}`}
+          aria-label="GitHub"
+        >
+          <Icon class="h-4 w-4 text-ink" name="bx:bxl-github" aria-hidden="true" />
+          <span>GitHub</span>
+        </a>
+        <a
+          href="https://demo.edgeever.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-9 items-center gap-1.5 px-4 text-[13.5px] font-semibold text-white bg-ink hover:bg-brand-hover rounded-full transition-colors whitespace-nowrap ${focusRingClass}`}
+        >
+          <span>{copy.demo}</span>
+        </a>
+      </div>
+
+      <!-- Mobile Hamburger Toggle Button -->
+      <button
+        type="button"
+        id="mobile-nav-toggle"
+        aria-label="Toggle mobile menu"
+        aria-controls="mobile-nav-menu"
+        aria-expanded="false"
+        class={`lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink hover:bg-surface-strong transition-colors ${focusRingClass}`}
+      >
+        <svg id="hamburger-icon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+        <svg id="close-icon" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <div
+    id="mobile-nav-menu"
+    class="hidden lg:hidden border-t border-black/[0.06] bg-white px-5 pb-5 pt-3 shadow-[0_18px_40px_rgba(15,23,42,0.08)]"
+  >
+    <div class="mx-auto max-w-[1120px] flex flex-col gap-3">
+      <ul class="flex flex-col gap-1">
+        {
+          menuitems.map((item) => (
+            <>
+              {item.children ? (
+                <li class="py-1.5">
+                  <div class="px-3 py-1 text-xs font-semibold text-ink-muted uppercase tracking-wider">{item.title}</div>
+                  <div class="mt-1 flex flex-col gap-0.5 pl-2">
+                    {item.children.map((child) => (
+                      <a
+                        href={child.path}
+                        class={`flex min-h-11 items-center px-3 py-2 text-sm font-medium text-ink-body hover:text-brand-text hover:bg-surface rounded-xl transition-colors ${focusRingClass}`}
+                      >
+                        {child.title}
+                      </a>
+                    ))}
+                  </div>
+                </li>
+              ) : (
+                <li>
+                  <a
+                    href={item.path}
+                    class={`flex min-h-11 items-center px-3 py-2 text-[15px] font-medium text-ink hover:text-brand-text hover:bg-surface rounded-xl transition-colors ${focusRingClass}`}
+                  >
+                    {item.title}
+                  </a>
+                </li>
+              )}
+            </>
+          ))
+        }
+      </ul>
+
+      <div class="pt-3 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex-1 min-w-[140px]">
+          <LanguageSwitcher pathname={Astro.url.pathname} alternateLocales={alternateLocales} compact />
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a
+            href="https://demo.edgeever.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            class={`inline-flex min-h-11 items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-ink hover:bg-brand-hover rounded-full shrink-0 whitespace-nowrap ${focusRingClass}`}
+          >
+            <span>{copy.demo}</span>
+          </a>
+          <a
+            href="https://github.com/tianma-if/edgeever"
+            target="_blank"
+            rel="noopener noreferrer"
+            class={`inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface hover:bg-surface-strong rounded-full shrink-0 whitespace-nowrap ${focusRingClass}`}
+            aria-label="GitHub"
+          >
+            <Icon class="h-4 w-4 text-ink shrink-0" name="bx:bxl-github" aria-hidden="true" />
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  (function () {
+    if (window.__edgeeverNavInitialized) return;
+    window.__edgeeverNavInitialized = true;
+
+    function setMenuOpen(isOpen) {
+      var toggleBtn = document.getElementById("mobile-nav-toggle");
+      var menu = document.getElementById("mobile-nav-menu");
+      var hamburgerIcon = document.getElementById("hamburger-icon");
+      var closeIcon = document.getElementById("close-icon");
+      if (!menu || !toggleBtn) return;
+      menu.classList.toggle("hidden", !isOpen);
+      toggleBtn.setAttribute("aria-expanded", String(isOpen));
+      if (hamburgerIcon) hamburgerIcon.classList.toggle("hidden", isOpen);
+      if (closeIcon) closeIcon.classList.toggle("hidden", !isOpen);
+    }
+
+    document.addEventListener("click", function (e) {
+      var toggleBtn = e.target && e.target.closest ? e.target.closest("#mobile-nav-toggle") : null;
+      var menu = document.getElementById("mobile-nav-menu");
+
+      if (toggleBtn && menu) {
+        e.preventDefault();
+        e.stopPropagation();
+        var isHidden = menu.classList.contains("hidden");
+        setMenuOpen(isHidden);
+      } else if (menu && !menu.classList.contains("hidden")) {
+        var clickedNavLink = e.target && e.target.closest ? e.target.closest("#mobile-nav-menu a") : null;
+        if (clickedNavLink) {
+          setMenuOpen(false);
+        }
+      }
+
+      document.querySelectorAll("header details[open]").forEach(function (details) {
+        if (!details.contains(e.target)) {
+          details.removeAttribute("open");
+        }
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+
+      var openDetails = document.querySelector("header details[open]");
+      if (openDetails) {
+        openDetails.removeAttribute("open");
+        openDetails.querySelector("summary")?.focus();
+        return;
+      }
+
+      var toggleBtn = document.getElementById("mobile-nav-toggle");
+      var menu = document.getElementById("mobile-nav-menu");
+      if (!toggleBtn || !menu || menu.classList.contains("hidden")) return;
+
+      setMenuOpen(false);
+      toggleBtn.focus();
+    });
+  })();
+</script>

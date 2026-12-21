@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "highlight.js/styles/github.css";
+@import "./editor-themes/index.css";
+@import "./publish-layout.css";
+@import "./note-prose.css";
+@import "./note-prose-styles.css";
+@import "./code-highlight-dark.css";
+@import "./globals/theme-tokens.css";
+@import "./globals/workspace-shell.css";
+@import "./globals/editor-prose.css";
+@import "./globals/editor-code-mermaid.css";
+@import "./globals/editor-media.css";
+@import "./globals/markdown-tables-dark.css";
+
+@source "../../node_modules/streamdown/dist";
+@custom-variant dark (&:where(.dark, .dark *));

@@ -1,0 +1,11 @@
+---
+import HomePage from "@/components/home-page.astro";
+import Layout from "@/layouts/Layout.astro";
+import { buildHomeJsonLd, normalizeSiteOrigin } from "@/data/seo";
+
+const homeJsonLd = buildHomeJsonLd("es", normalizeSiteOrigin(Astro.site));
+---
+
+<Layout title="" jsonLd={homeJsonLd}>
+  <HomePage />
+</Layout>

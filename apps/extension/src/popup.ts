@@ -1,0 +1,19 @@
+import { requestInstancePermission, type ExtensionSettings, type SavedClip } from "./extension";
+import { t } from "./i18n";
+
+// Called directly by the React click handler: request permissions before yielding
+// so Firefox retains the user gesture. UI rendering must never request access.
+export async function captureCurrentPage(settings: ExtensionSettings): Promise<{ message: string; clip?: SavedClip }> {
+  if (!settings.instanceUrl || !settings.token) throw new Error(t("completePluginConfiguration"));
+  await requestInstancePermission(settings.instanceUrl);
+  const response = await chrome.runtime.sendMessage({ type: "captureCurrentPage" });
+  if (!response?.ok) throw new Error(response?.message || t("saveFailed"));
+  return { clip: response.clip, message: typeof response.message === "string" && response.message ? response.message : t("savedToEdgeEver") };
+}
+
+export async function startRegionClip(settings: ExtensionSettings): Promise<void> {
+  if (!settings.instanceUrl || !settings.token) throw new Error(t("completePluginConfiguration"));
+  await requestInstancePermission(settings.instanceUrl);
+  const response = await chrome.runtime.sendMessage({ type: "startRegionClip" });
+  if (!response?.ok) throw new Error(response?.message || t("saveFailed"));
+}

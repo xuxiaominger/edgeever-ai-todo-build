@@ -1,0 +1,419 @@
+---
+import { getHeroImage } from "@/assets/hero";
+import { Icon } from "astro-icon/components";
+import { homeEditorialCopy, type PlatformId } from "@/data/home-editorial";
+import { getLocalizedPath, getSiteLocale } from "@/i18n";
+
+const locale = getSiteLocale(Astro.url.pathname);
+const copy = homeEditorialCopy[locale].hero;
+const heroProductImage = getHeroImage(locale);
+
+const iosHref =
+  locale === "ja"
+    ? "https://apps.apple.com/jp/app/edgeever/id6792625631"
+    : locale === "pl"
+      ? "https://apps.apple.com/pl/app/edgeever/id6792625631"
+      : locale === "es"
+        ? "https://apps.apple.com/es/app/edgeever/id6792625631"
+        : locale === "de"
+          ? "https://apps.apple.com/de/app/edgeever/id6792625631"
+          : locale === "fr"
+            ? "https://apps.apple.com/fr/app/edgeever/id6792625631"
+            : locale === "ru"
+              ? "https://apps.apple.com/ru/app/edgeever/id6792625631"
+              : locale === "zh-TW"
+                ? "https://apps.apple.com/tw/app/edgeever/id6792625631"
+                : "https://apps.apple.com/us/app/edgeever/id6792625631";
+
+const androidHref =
+  locale === "zh-CN"
+    ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=zh-CN"
+    : locale === "zh-TW"
+      ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=zh-TW"
+      : locale === "ja"
+        ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=ja"
+        : locale === "pl"
+          ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=pl"
+          : locale === "es"
+            ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=es"
+            : locale === "de"
+              ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=de"
+              : locale === "fr"
+                ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=fr"
+                : locale === "ru"
+                  ? "https://play.google.com/store/apps/details?id=org.edgeever.mobile&hl=ru"
+                  : "https://play.google.com/store/apps/details?id=org.edgeever.mobile";
+
+const firefoxClipperHref =
+  locale === "zh-CN"
+    ? "https://addons.mozilla.org/zh-CN/firefox/addon/edgeever-web-clipper/"
+    : "https://addons.mozilla.org/firefox/addon/edgeever-web-clipper/";
+
+const platformMeta: Record<PlatformId, { icon: string; href: string; extraHref?: string; extraLabel?: string }> = {
+  macos: { icon: "bx:bxl-apple", href: "https://github.com/tianma-if/edgeever/releases/latest" },
+  windows: { icon: "bx:bxl-windows", href: "https://github.com/tianma-if/edgeever/releases/latest" },
+  linux: { icon: "simple-icons:linux", href: "https://github.com/tianma-if/edgeever/releases/latest" },
+  ios: { icon: "bx:bx-mobile", href: iosHref },
+  android: { icon: "bx:bxl-android", href: androidHref },
+  web: { icon: "bx:bx-globe", href: "https://demo.edgeever.org" },
+  clipper: {
+    icon: "bx:bx-extension",
+    href: "https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo",
+    extraHref: firefoxClipperHref,
+    extraLabel: "Firefox",
+  },
+};
+
+const platforms = copy.platforms.map((item) => ({
+  ...item,
+  ...platformMeta[item.id],
+}));
+
+const defaultPlatform = platforms[0];
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
+---
+
+<section class="relative overflow-x-clip bg-white pt-14 sm:pt-20 md:pt-24 pb-16 sm:pb-24">
+  <div class="mx-auto max-w-[1120px] px-5 sm:px-6">
+    <!-- 1. Centered Editorial Headline -->
+    <div class="animate-rise mx-auto max-w-3xl text-center">
+      <h1 class="font-display text-4xl sm:text-5xl md:text-[54px] font-bold tracking-[-0.025em] leading-[1.14] text-ink text-balance">
+        {copy.headlinePrefix}<span class="relative inline-block whitespace-nowrap">
+          <span class="relative z-10">{copy.headlineAccent}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 180 18"
+            fill="none"
+            preserveAspectRatio="none"
+            class="pointer-events-none absolute -bottom-1.5 left-0 w-full h-3 sm:h-3.5 text-[#70c9b7]"
+          >
+            <path
+              d="M3 12.5C46 4.5 128 3.5 177 11"
+              stroke="currentColor"
+              stroke-width="5.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>{copy.headlineSuffix}
+      </h1>
+
+      <p class="mx-auto mt-6 max-w-2xl text-base sm:text-lg md:text-[19px] leading-relaxed text-ink-body text-balance">
+        {copy.subtitle}
+      </p>
+    </div>
+
+    <!-- 2. Bear-Style Interactive Platform Switcher -->
+    <div class="animate-rise mx-auto mt-9 sm:mt-11 max-w-3xl" style="animation-delay: 60ms;">
+      <div
+        role="tablist"
+        aria-label="Platforms"
+        class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:gap-x-7"
+      >
+        {
+          platforms.map((platform, index) => {
+            const isDefault = index === 0;
+            return (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isDefault ? "true" : "false"}
+                data-platform-tab={platform.id}
+                data-platform-caption={platform.caption}
+                data-platform-cta={platform.cta}
+                data-platform-href={platform.href}
+                data-platform-extra-href={platform.extraHref ?? ""}
+                data-platform-extra-label={platform.extraLabel ?? ""}
+                class={`group relative flex items-center gap-1.5 pb-2.5 pt-2 text-sm sm:text-[15px] font-medium transition-colors cursor-pointer rounded-md ${
+                  isDefault ? "text-ink font-semibold" : "text-ink-muted hover:text-ink"
+                } ${focusRingClass}`}
+              >
+                <!-- Subtle radiating spark lines above active tab (Bear signature) -->
+                <svg
+                  aria-hidden="true"
+                  data-platform-sparks
+                  viewBox="0 0 36 12"
+                  fill="none"
+                  class={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 h-3 w-9 text-[#70c9b7] transition-opacity duration-200 ${
+                    isDefault ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <path d="M18 1.5V6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                  <path d="M8.5 4L11.5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                  <path d="M27.5 4L24.5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+
+                <Icon name={platform.icon} class="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span>{platform.label}</span>
+                {platform.badge && (
+                  <span class="rounded bg-brand/12 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-brand-text">
+                    {platform.badge}
+                  </span>
+                )}
+
+                <!-- Curved active underline -->
+                <svg
+                  aria-hidden="true"
+                  data-platform-arc
+                  viewBox="0 0 90 10"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  class={`pointer-events-none absolute bottom-0 left-0 w-full h-2 text-[#70c9b7] transition-opacity duration-200 ${
+                    isDefault ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <path
+                    d="M3 7.5C28 2 62 2 87 7.5"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            );
+          })
+        }
+      </div>
+
+      <!-- Active platform caption -->
+      <p
+        id="hero-platform-caption"
+        class="mt-3 text-center text-xs sm:text-[13.5px] text-ink-muted min-h-[1.25rem]"
+      >
+        {defaultPlatform.caption}
+      </p>
+
+      <!-- Primary CTA Row -->
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a
+          id="hero-platform-primary-btn"
+          href={defaultPlatform.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-11 items-center gap-2 rounded-full border border-ink/80 bg-white px-6 text-sm font-semibold text-ink shadow-2xs transition-all hover:border-ink hover:bg-ink hover:text-white ${focusRingClass}`}
+        >
+          <span id="hero-platform-primary-label">{defaultPlatform.cta}</span>
+        </a>
+
+        <a
+          id="hero-platform-extra-btn"
+          href={firefoxClipperHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`hidden h-11 items-center gap-1.5 rounded-full border border-black/10 bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-strong ${focusRingClass}`}
+        >
+          <Icon name="simple-icons:firefox" class="h-4 w-4 text-ink-body" aria-hidden="true" />
+          <span id="hero-platform-extra-label">Firefox</span>
+        </a>
+
+        <a
+          href="https://demo.edgeever.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          class={`inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-brand-hover ${focusRingClass}`}
+        >
+          <Icon name="bx:bx-show" class="h-4 w-4" aria-hidden="true" />
+          <span>{copy.demoCta}</span>
+        </a>
+
+        <a
+          href="https://github.com/tianma-if/edgeever"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="EdgeEver on GitHub"
+          class={`inline-flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-strong ${focusRingClass}`}
+        >
+          <Icon name="bx:bxl-github" class="h-4 w-4 text-ink" aria-hidden="true" />
+          <span>GitHub</span>
+          <span class="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted tabular-nums">
+            <Icon name="bx:bxs-star" class="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+            <span data-github-stars>--</span>
+          </span>
+        </a>
+      </div>
+
+      {copy.iosNotice && (
+        <p id="hero-ios-notice" class="hidden mt-3 text-center text-xs text-ink-muted">
+          {copy.iosNotice}
+        </p>
+      )}
+    </div>
+
+    <!-- 3. Large Centered Product Preview Window -->
+    <div class="animate-rise mx-auto mt-12 sm:mt-16 max-w-[1040px]" style="animation-delay: 120ms;">
+      <div class="overflow-hidden rounded-[20px] sm:rounded-[26px] bg-white bear-hero-window ring-1 ring-black/[0.06]">
+        <img
+          src={heroProductImage.src}
+          width={heroProductImage.width}
+          height={heroProductImage.height}
+          alt="EdgeEver workspace preview"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          class="block w-full h-auto"
+        />
+      </div>
+    </div>
+
+    <!-- 4. Minimal Open-Source Laurel Strip -->
+    <div class="mx-auto mt-14 sm:mt-20 max-w-4xl">
+      <div class="grid grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-6">
+        {
+          copy.trustItems.map((item) => (
+            <div class="flex items-center justify-center gap-3 text-center">
+              <svg aria-hidden="true" viewBox="0 0 24 44" fill="none" class="h-10 w-6 shrink-0 text-[#D4D8DD]">
+                <path d="M18 4C8 12 6 24 14 38" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <path d="M12 11C7 10 5 12 5 14C8 14 10 13 12 11Z" stroke="currentColor" stroke-width="1.1" />
+                <path d="M9.5 21C4.5 20.5 3 22.5 3.5 24.5C6.5 24.5 8.5 23 9.5 21Z" stroke="currentColor" stroke-width="1.1" />
+                <path d="M11 31C6.5 31 5 33 6 35C8.5 34.5 10 33 11 31Z" stroke="currentColor" stroke-width="1.1" />
+              </svg>
+              <div>
+                <div class="font-display text-sm sm:text-[15px] font-bold text-ink">{item.title}</div>
+                <div class="mt-0.5 text-xs text-ink-muted">{item.sub}</div>
+              </div>
+              <svg aria-hidden="true" viewBox="0 0 24 44" fill="none" class="h-10 w-6 shrink-0 -scale-x-100 text-[#D4D8DD]">
+                <path d="M18 4C8 12 6 24 14 38" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <path d="M12 11C7 10 5 12 5 14C8 14 10 13 12 11Z" stroke="currentColor" stroke-width="1.1" />
+                <path d="M9.5 21C4.5 20.5 3 22.5 3.5 24.5C6.5 24.5 8.5 23 9.5 21Z" stroke="currentColor" stroke-width="1.1" />
+                <path d="M11 31C6.5 31 5 33 6 35C8.5 34.5 10 33 11 31Z" stroke="currentColor" stroke-width="1.1" />
+              </svg>
+            </div>
+          ))
+        }
+      </div>
+
+      <!-- Subtle Migration & AI Deploy Quick Links -->
+      <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm">
+        <a
+          href={getLocalizedPath(locale, "/blog/note-migration-guide")}
+          class={`inline-flex items-center gap-1.5 font-medium text-brand-text hover:text-ink transition-colors rounded-md ${focusRingClass}`}
+        >
+          <Icon name="bx:bx-transfer-alt" class="h-4 w-4 text-brand shrink-0" aria-hidden="true" />
+          <span>{copy.migrationCta}</span>
+          <span class="hidden md:inline font-normal text-ink-muted">— {copy.migrationSub}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    function initPlatformTabs() {
+      var tabs = document.querySelectorAll("[data-platform-tab]");
+      var captionEl = document.getElementById("hero-platform-caption");
+      var primaryBtn = document.getElementById("hero-platform-primary-btn");
+      var primaryLabel = document.getElementById("hero-platform-primary-label");
+      var extraBtn = document.getElementById("hero-platform-extra-btn");
+      var extraLabel = document.getElementById("hero-platform-extra-label");
+      var iosNotice = document.getElementById("hero-ios-notice");
+      if (!tabs.length || !captionEl || !primaryBtn || !primaryLabel) return;
+
+      tabs.forEach(function (tab) {
+        if (tab.dataset.bound === "true") return;
+        tab.dataset.bound = "true";
+        tab.addEventListener("click", function () {
+          var id = tab.getAttribute("data-platform-tab");
+          var caption = tab.getAttribute("data-platform-caption") || "";
+          var cta = tab.getAttribute("data-platform-cta") || "";
+          var href = tab.getAttribute("data-platform-href") || "#";
+          var extraHref = tab.getAttribute("data-platform-extra-href") || "";
+          var extraText = tab.getAttribute("data-platform-extra-label") || "";
+
+          tabs.forEach(function (other) {
+            var active = other === tab;
+            other.setAttribute("aria-selected", String(active));
+            other.classList.toggle("text-ink", active);
+            other.classList.toggle("font-semibold", active);
+            other.classList.toggle("text-ink-muted", !active);
+            var sparks = other.querySelector("[data-platform-sparks]");
+            var arc = other.querySelector("[data-platform-arc]");
+            if (sparks) {
+              sparks.classList.toggle("opacity-100", active);
+              sparks.classList.toggle("opacity-0", !active);
+            }
+            if (arc) {
+              arc.classList.toggle("opacity-100", active);
+              arc.classList.toggle("opacity-0", !active);
+            }
+          });
+
+          captionEl.textContent = caption;
+          primaryLabel.textContent = cta;
+          primaryBtn.setAttribute("href", href);
+
+          if (extraBtn && extraLabel) {
+            if (extraHref) {
+              extraBtn.setAttribute("href", extraHref);
+              extraLabel.textContent = extraText;
+              extraBtn.classList.remove("hidden");
+              extraBtn.classList.add("inline-flex");
+            } else {
+              extraBtn.classList.add("hidden");
+              extraBtn.classList.remove("inline-flex");
+            }
+          }
+
+          if (iosNotice) {
+            iosNotice.classList.toggle("hidden", id !== "ios");
+          }
+        });
+      });
+    }
+
+    function formatCount(count) {
+      if (typeof count !== "number") return String(count);
+      try {
+        return new Intl.NumberFormat("en", {
+          notation: "compact",
+          maximumFractionDigits: 1,
+        }).format(count).toLowerCase();
+      } catch (e) {
+        if (count >= 1000) {
+          return (Math.round(count / 100) / 10).toFixed(1).replace(/\.0$/, "") + "k";
+        }
+        return count.toLocaleString();
+      }
+    }
+
+    async function fetchGitHubStats() {
+      var starEls = document.querySelectorAll("[data-github-stars]");
+      if (!starEls.length) return;
+
+      try {
+        var res = await fetch("https://api.github.com/repos/tianma-if/edgeever", {
+          headers: { Accept: "application/vnd.github.v3+json" },
+          cache: "no-store",
+        });
+        if (res.ok) {
+          var data = await res.json();
+          if (typeof data.stargazers_count === "number") {
+            starEls.forEach(function (el) { el.textContent = formatCount(data.stargazers_count); });
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback below
+      }
+
+      try {
+        var sRes = await fetch("https://img.shields.io/github/stars/tianma-if/edgeever.json", { cache: "no-store" });
+        if (sRes.ok) {
+          var sData = await sRes.json();
+          var sVal = sData.value || sData.message;
+          if (sVal) starEls.forEach(function (el) { el.textContent = sVal; });
+        }
+      } catch (e) {
+        // Ignore fallback errors
+      }
+    }
+
+    initPlatformTabs();
+    fetchGitHubStats();
+    document.addEventListener("astro:page-load", function () {
+      initPlatformTabs();
+      fetchGitHubStats();
+    });
+  })();
+</script>

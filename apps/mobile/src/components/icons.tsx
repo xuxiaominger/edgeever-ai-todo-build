@@ -1,0 +1,153 @@
+import Feather from "@expo/vector-icons/Feather";
+import type { ComponentProps } from "react";
+import { ActivityIndicator as NativeActivityIndicator, type ActivityIndicatorProps } from "react-native";
+import Svg, { Path, type SvgProps } from "react-native-svg";
+import { resolveMobileThemeColor, useMobileTheme } from "../lib/mobile-theme";
+
+type FeatherName = ComponentProps<typeof Feather>["name"];
+type IconProps = Omit<ComponentProps<typeof Feather>, "name">;
+type VectorIconProps = Omit<SvgProps, "width" | "height" | "viewBox"> & {
+  color?: string;
+  size?: number;
+};
+
+export const ActivityIndicator = ({ color, ...props }: ActivityIndicatorProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  return <NativeActivityIndicator {...props} color={resolveMobileThemeColor(color as string | undefined, resolvedTheme)} />;
+};
+
+const createIcon = (name: FeatherName) => {
+  const Icon = ({ color, ...props }: IconProps) => {
+    const { resolvedTheme } = useMobileTheme();
+    return <Feather name={name} {...props} color={resolveMobileThemeColor(color as string | undefined, resolvedTheme)} />;
+  };
+  Icon.displayName = `EdgeEverIcon(${name})`;
+  return Icon;
+};
+
+export const Archive = createIcon("archive");
+export const Activity = createIcon("activity");
+export const AlertTriangle = createIcon("alert-triangle");
+export const ArrowUpCircle = createIcon("arrow-up-circle");
+export const BookOpen = createIcon("book-open");
+export const Bold = createIcon("bold");
+export const Camera = createIcon("camera");
+export const Check = createIcon("check");
+export const CheckSquare = createIcon("check-square");
+export const ChevronDown = createIcon("chevron-down");
+export const ChevronUp = createIcon("chevron-up");
+export const ChevronLeft = createIcon("chevron-left");
+export const ChevronRight = createIcon("chevron-right");
+export const ChevronsDownUp = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M7 20L12 15L17 20" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7 4L12 9L17 4" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+export const ChevronsUpDown = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M7 15L12 20L17 15" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M7 9L12 4L17 9" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+export const ListTree = ({ color, size = 20, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const stroke = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...props}>
+      <Path d="M21 12H13" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M21 6H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M21 18H13" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M3 6V10C3 11.1 3.9 12 5 12H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M3 10V16C3 17.1 3.9 18 5 18H8" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+export const Code = createIcon("code");
+export const Cloud = createIcon("cloud");
+export const Copy = createIcon("copy");
+export const Database = createIcon("database");
+export const Download = createIcon("download");
+export const ExternalLink = createIcon("external-link");
+export const FileArchive = createIcon("archive");
+export const FileSpreadsheet = createIcon("grid");
+export const FileText = createIcon("file-text");
+export const Folder = createIcon("folder");
+export const Grid = createIcon("grid");
+export const GitHub = createIcon("github");
+export const GooglePlay = ({ color, size = 24, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <Path
+        fill={fill}
+        d="M3 20.5V3.5C3 2.91 3.34 2.39 3.84 2.15L13.69 12L3.84 21.85C3.34 21.6 3 21.09 3 20.5M16.81 15.12L6.05 21.34L14.54 12.85L16.81 15.12M20.16 10.81C20.5 11.08 20.75 11.5 20.75 12C20.75 12.5 20.53 12.9 20.18 13.18L17.89 14.5L15.39 12L17.89 9.5L20.16 10.81M6.05 2.66L16.81 8.88L14.54 11.15L6.05 2.66Z"
+      />
+    </Svg>
+  );
+};
+export const HardDrive = createIcon("hard-drive");
+export const Heading2 = createIcon("type");
+export const History = createIcon("clock");
+export const Home = createIcon("home");
+export const Image = createIcon("image");
+export const ImagePlus = createIcon("plus-square");
+export const Info = createIcon("info");
+export const Italic = createIcon("italic");
+export const KeyRound = createIcon("key");
+export const LayoutTemplate = createIcon("layout");
+export const Link = createIcon("link");
+export const List = createIcon("list");
+export const LockKeyhole = createIcon("lock");
+export const LogOut = createIcon("log-out");
+export const Moon = createIcon("moon");
+export const Merge = createIcon("git-merge");
+export const MessageSquare = createIcon("message-square");
+export const MonitorSmartphone = createIcon("smartphone");
+export const Minus = createIcon("minus");
+export const MoreHorizontal = createIcon("more-horizontal");
+export const MoreVertical = createIcon("more-vertical");
+export const Music = createIcon("music");
+export const Pencil = createIcon("edit-2");
+export const Pin = createIcon("bookmark");
+export const Plus = createIcon("plus");
+export const Quote = createIcon("message-square");
+export const RefreshCw = createIcon("refresh-cw");
+export const RotateCcw = createIcon("rotate-ccw");
+export const Search = createIcon("search");
+export const Share2 = createIcon("share-2");
+export const ShieldCheck = createIcon("shield");
+export const SlidersHorizontal = createIcon("sliders");
+export const Sparkles = createIcon("star");
+export const Square = createIcon("square");
+export const Sun = createIcon("sun");
+export const Tag = createIcon("tag");
+export const TagPlus = ({ color, size = 24, ...props }: VectorIconProps) => {
+  const { resolvedTheme } = useMobileTheme();
+  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <Path
+        fill={fill}
+        d="M21.41 11.58L12.41 2.58C12.05 2.22 11.55 2 11 2H4C2.9 2 2 2.9 2 4V11C2 11.55 2.22 12.05 2.59 12.42L11.59 21.42C11.95 21.78 12.45 22 13 22C13.55 22 14.05 21.78 14.41 21.41L21.41 14.41C21.78 14.05 22 13.55 22 13C22 12.45 21.77 11.94 21.41 11.58M13 20L4 11V4H11L20 13M6.5 5C7.33 5 8 5.67 8 6.5S7.33 8 6.5 8 5 7.33 5 6.5 5.67 5 6.5 5M14 14H12V16H10V14H8V12H10V10H12V12H14V14Z"
+      />
+    </Svg>
+  );
+};
+export const Trash2 = createIcon("trash-2");
+export const Upload = createIcon("upload");
+export const UserRound = createIcon("user");
+export const Users = createIcon("users");
+export const Video = createIcon("video");
+export const X = createIcon("x");
+export const ZoomIn = createIcon("zoom-in");
+export const ZoomOut = createIcon("zoom-out");

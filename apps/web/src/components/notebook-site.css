@@ -1,0 +1,6 @@
+.edgeever-notebook-site .edgeever-public-share { position: relative; }
+.edgeever-notebook-site .tiptap img { cursor: zoom-in; }
+.edgeever-notebook-site .tiptap img:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+html:has(.edgeever-notebook-site) body,
+html:has(.edgeever-notebook-site) #root { overflow: visible; }
+html:has(.edgeever-notebook-site) body.yarl__no_scroll { overflow: hidden; }

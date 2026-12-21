@@ -1,0 +1,528 @@
+import { describe, expect, test } from "bun:test";
+import {
+  buildMobileResourceDownloadRequest,
+  clearMobileAttachmentCache,
+  deleteMobileAttachmentFromDoc,
+  deleteMobileResourceFromDoc,
+  ensureCachedMobileResource,
+  formatMobileAttachmentCacheSize,
+  formatMobileResourceErrorMessage,
+  getMobileAttachmentCacheBytes,
+  getMobileAttachmentTarget,
+  getMobileImageTarget,
+  getParagraphAttachmentTarget,
+  MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME,
+  MobileResourceCancelledError,
+  MobileResourceOpenWithUnavailableError,
+  openMobileResourceWithApp,
+  parseMobileAttachmentTargetJson,
+  parseMobileResourceTargetJson,
+  readBlobAsUint8Array,
+  renameMobileAttachmentInDoc,
+  renameMobileResourceInDoc,
+  resolveExportFilename,
+  resolveResourceMimeType,
+} from "./mobile-attachments.ts";
+
+const href = "/api/v1/resources/res_123/blob";
+const attachmentTarget = { filename: "report.pdf", href, kind: "attachment", resourceId: "res_123" };
+const doc = {
+  type: "doc",
+  content: [{
+    type: "paragraph",
+    content: [{
+      type: "text",
+      text: "附件：report.pdf",
+      marks: [{ type: "link", attrs: { href, class: "edgeever-attachment-link" } }],
+    }],
+  }],
+};
+
+describe("mobile attachments", () => {
+  test("builds a native disk download request with protected-resource authentication", () => {
+    expect(buildMobileResourceDownloadRequest("res/a", {
+      baseUrl: "https://notes.example///",
+      token: "secret",
+    })).toEqual({
+      url: "https://notes.example/api/v1/resources/res%2Fa/blob",
+      headers: { Authorization: "Bearer secret" },
+    });
+  });
+
+  test("recognizes resource links and attachment paragraphs", () => {
+    expect(getMobileAttachmentTarget(href, "📄 报告：report.pdf")).toEqual(attachmentTarget);
+    expect(getParagraphAttachmentTarget({
+      type: "paragraph",
+      children: [{ type: "text", content: "附件：" }, { type: "link", attributes: { href }, children: [{ type: "text", content: "report.pdf" }] }],
+    })).toEqual(attachmentTarget);
+  });
+
+  test("validates attachment targets received from the DOM editor", () => {
+    expect(parseMobileAttachmentTargetJson(JSON.stringify(attachmentTarget))).toEqual(attachmentTarget);
+    expect(parseMobileAttachmentTargetJson(JSON.stringify({ ...attachmentTarget, resourceId: "different" }))).toBeNull();
+    expect(parseMobileAttachmentTargetJson(JSON.stringify({ ...attachmentTarget, kind: "image" }))).toBeNull();
+  });
+
+  test("renames the linked label", () => {
+    const updated = renameMobileAttachmentInDoc(doc, attachmentTarget, "final.pdf", "附件：");
+    expect(updated.content[0].content[0].text).toBe("附件：final.pdf");
+  });
+
+  test("removes a standalone attachment paragraph", () => {
+    expect(deleteMobileAttachmentFromDoc(doc, attachmentTarget)).toEqual({
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    });
+  });
+
+  test("removes and renames file and PDF attachment nodes", () => {
+    const videoTarget = {
+      filename: "clip.mp4",
+      href: "/api/v1/resources/res_video/blob",
+      kind: "attachment",
+      resourceId: "res_video",
+    };
+    const nodeDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{
+            type: "edgeeverFileAttachment",
+            attrs: {
+              url: "edgeever-resource://resource/res_video",
+              label: "附件：clip.mp4",
+              filename: "clip.mp4",
+              mimeType: "video/mp4",
+            },
+          }],
+        },
+        {
+          type: "paragraph",
+          content: [{
+            type: "edgeeverPdfAttachment",
+            attrs: {
+              url: href,
+              label: "附件：report.pdf",
+              filename: "report.pdf",
+            },
+          }],
+        },
+      ],
+    };
+
+    const renamed = renameMobileAttachmentInDoc(nodeDoc, videoTarget, "final.mp4", "附件：");
+    expect(renamed.content[0].content[0]).toEqual({
+      type: "edgeeverFileAttachment",
+      attrs: {
+        url: "edgeever-resource://resource/res_video",
+        label: "附件：final.mp4",
+        filename: "final.mp4",
+        mimeType: "video/mp4",
+      },
+    });
+    expect(renamed.content[1].content[0].type).toBe("edgeeverPdfAttachment");
+    expect(deleteMobileAttachmentFromDoc(nodeDoc, videoTarget).content).toEqual([{
+      type: "paragraph",
+      content: [{
+        type: "edgeeverPdfAttachment",
+        attrs: {
+          url: href,
+          label: "附件：report.pdf",
+          filename: "report.pdf",
+        },
+      }],
+    }]);
+  });
+
+  test("recognizes and validates image resources", () => {
+    const target = { filename: "photo.jpg", href, kind: "image", resourceId: "res_123" };
+    expect(getMobileImageTarget(href, "photo.jpg")).toEqual(target);
+    expect(parseMobileResourceTargetJson(JSON.stringify(target))).toEqual(target);
+    expect(getMobileImageTarget("https://example.com/photo.jpg", "photo.jpg")).toBeNull();
+  });
+
+  test("renames and removes image nodes", () => {
+    const target = { filename: "photo.jpg", href, kind: "image", resourceId: "res_123" };
+    const imageDoc = {
+      type: "doc",
+      content: [{ type: "image", attrs: { alt: "photo.jpg", src: href, title: null } }],
+    };
+    expect(renameMobileResourceInDoc(imageDoc, target, "passport.jpg", "附件：")).toEqual({
+      type: "doc",
+      content: [{ type: "image", attrs: { alt: "passport.jpg", src: href, title: "passport.jpg" } }],
+    });
+    expect(deleteMobileResourceFromDoc(imageDoc, target)).toEqual({
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    });
+  });
+
+  test("resolves export mime types and filenames for SAF", () => {
+    expect(resolveResourceMimeType("photo.webp", "")).toBe("image/webp");
+    expect(resolveResourceMimeType("EdgeEver 极客猫猫", "image/svg+xml")).toBe("image/svg+xml");
+    expect(resolveExportFilename("EdgeEver 极客猫猫", "image/svg+xml")).toBe("EdgeEver 极客猫猫.svg");
+    expect(resolveExportFilename("report.pdf", "application/pdf")).toBe("report.pdf");
+    expect(resolveResourceMimeType("clip.mp4", "application/octet-stream")).toBe("video/mp4");
+    expect(resolveResourceMimeType("clip.mov", "")).toBe("video/quicktime");
+    expect(resolveResourceMimeType("clip.mkv", "")).toBe("video/x-matroska");
+    expect(resolveResourceMimeType("clip.webm", "")).toBe("video/webm");
+    expect(resolveResourceMimeType("voice.mp3", "")).toBe("audio/mpeg");
+    expect(resolveResourceMimeType("voice.m4a", "")).toBe("audio/mp4");
+    expect(resolveResourceMimeType("voice.wav", "")).toBe("audio/wav");
+    expect(resolveResourceMimeType("notes.docx", "")).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    expect(resolveResourceMimeType("sheet.xlsx", "")).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(resolveResourceMimeType("deck.pptx", "")).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    expect(resolveExportFilename("recording", "video/mp4")).toBe("recording.mp4");
+    expect(resolveExportFilename("deck", "application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("deck.pptx");
+  });
+
+  test("redacts native FileSystem and Java socket exceptions into user-friendly copy", () => {
+    expect(formatMobileResourceErrorMessage(
+      new Error("Call to function 'FileSystem.downloadFileAsync' has been rejected.\n→ Caused by: java.net.SocketException: Software caused connection abort"),
+    )).toBe("下载失败，请重试");
+    expect(formatMobileResourceErrorMessage(
+      new Error("java.net.SocketTimeoutException: timeout"),
+    )).toBe("下载失败，请重试");
+    expect(formatMobileResourceErrorMessage(new MobileResourceCancelledError())).toBe("已取消下载");
+    expect(formatMobileResourceErrorMessage(new Error("当前设备无法打开系统分享面板"))).toBe("当前设备无法打开系统分享面板");
+    expect(formatMobileAttachmentCacheSize(0)).toBe("0 B");
+    expect(formatMobileAttachmentCacheSize(1536)).toBe("1.5 KB");
+    expect(formatMobileAttachmentCacheSize(5 * 1024 * 1024)).toBe("5.0 MB");
+  });
+
+  test("reads blob bytes via FileReader when Blob.arrayBuffer is missing (React Native)", async () => {
+    const payload = new Uint8Array([1, 2, 3, 250]);
+    const standard = new Blob([payload], { type: "image/webp" });
+    expect([...await readBlobAsUint8Array(standard)]).toEqual([1, 2, 3, 250]);
+
+    // RN Blob has no arrayBuffer(); previously openMobileResource threw
+    // "undefined is not a function" at blob.arrayBuffer().
+    const rnLike = { type: "image/webp", size: payload.byteLength };
+    expect(rnLike.arrayBuffer).toBeUndefined();
+
+    const OriginalFileReader = globalThis.FileReader;
+    class FakeFileReader {
+      result = null;
+      error = null;
+      onerror = null;
+      onloadend = null;
+      readAsArrayBuffer(blob) {
+        expect(blob).toBe(rnLike);
+        void Promise.resolve().then(() => {
+          this.result = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
+          this.onloadend?.();
+        });
+      }
+    }
+    globalThis.FileReader = FakeFileReader;
+    try {
+      expect([...await readBlobAsUint8Array(/** @type {any} */ (rnLike))]).toEqual([1, 2, 3, 250]);
+    } finally {
+      globalThis.FileReader = OriginalFileReader;
+    }
+  });
+
+  test("caches downloads atomically, reuses validated cache, and handles cancel/errors/LRU/oversize", async () => {
+    const createMemoryCacheStorage = (downloadImpl) => {
+      const files = new Map();
+      let index = [];
+      return {
+        files,
+        getIndex: () => index,
+        storage: {
+          ensureDirectory: async () => undefined,
+          listFiles: async () => [
+            ...Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
+            { name: MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME, size: 128 },
+          ],
+          fileExists: async (name) => files.has(name),
+          getFileSize: async (name) => files.get(name)?.size ?? null,
+          readIndex: async () => [...index],
+          writeIndex: async (next) => { index = [...next]; },
+          deleteFile: async (name) => { files.delete(name); },
+          renameFile: async (fromName, toName) => {
+            const existing = files.get(fromName);
+            if (!existing) throw new Error("missing part");
+            files.set(toName, existing);
+            files.delete(fromName);
+          },
+          getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+          downloadToFile: (input) => downloadImpl(files, input),
+        },
+      };
+    };
+
+    let clock = 1000;
+    const now = () => {
+      clock += 100;
+      return clock;
+    };
+    const options = { baseUrl: "https://notes.example", token: "tok" };
+
+    // 1. Download with progress and reuse when metadata matches.
+    let downloadCalls = 0;
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloadCalls += 1;
+      input.onRegisterCancel?.(async () => undefined);
+      input.onProgress?.({ bytesWritten: 50, totalBytes: 100, progress: 0.5 });
+      input.onProgress?.({ bytesWritten: 100, totalBytes: 100, progress: 1 });
+      files.set(input.fileName, { size: 100 });
+      return { status: 200, byteSize: 100, etag: "\"v1\"" };
+    });
+    const client = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_1" ? 100 : 120, updatedAt: "2026-12-03T10:00:00Z" }),
+    };
+    const progressEvents = [];
+    const target1 = { filename: "video.mp4", href: "/api/v1/resources/res_1/blob", kind: "attachment", resourceId: "res_1" };
+
+    const first = await ensureCachedMobileResource(client, target1, options, {
+      onProgress: (p) => progressEvents.push(p),
+    }, { storage: mem.storage, now, maxBytes: 250 });
+    expect(first).toEqual({ fileUri: "file:///cache/edgeever-attachments/res_1-video.mp4", fromCache: false });
+    expect(downloadCalls).toBe(1);
+    expect(progressEvents).toHaveLength(2);
+    expect(Array.from(mem.files.keys())).toEqual(["res_1-video.mp4"]);
+
+    // Second access hits cache without downloading.
+    const second = await ensureCachedMobileResource(client, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(second.fromCache).toBe(true);
+    expect(downloadCalls).toBe(1);
+
+    // Offline / metadata failure falls back to reusing complete local cache.
+    const offlineClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => { throw new Error("network down"); },
+    };
+    const offlineHit = await ensureCachedMobileResource(offlineClient, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(offlineHit.fromCache).toBe(true);
+    expect(downloadCalls).toBe(1);
+
+    // Metadata mismatch invalidates stale cache and re-downloads.
+    const updatedClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => ({ byteSize: 100, updatedAt: "2026-12-03T11:00:00Z" }),
+    };
+    const refreshed = await ensureCachedMobileResource(updatedClient, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(refreshed.fromCache).toBe(false);
+    expect(downloadCalls).toBe(2);
+
+    // 2. LRU eviction when total exceeds maxBytes (250).
+    const target2 = { filename: "doc2.pdf", href: "/api/v1/resources/res_2/blob", kind: "attachment", resourceId: "res_2" };
+    const target3 = { filename: "doc3.pdf", href: "/api/v1/resources/res_3/blob", kind: "attachment", resourceId: "res_3" };
+    const sizeClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_1" ? 100 : id === "res_2" ? 120 : 120, updatedAt: "2026-12-03T11:00:00Z" }),
+    };
+    const memLru = createMemoryCacheStorage(async (files, input) => {
+      const size = input.fileName.startsWith("res_1") ? 100 : 120;
+      files.set(input.fileName, { size });
+      return { status: 200, byteSize: size, etag: null };
+    });
+    await ensureCachedMobileResource(sizeClient, target1, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(sizeClient, target2, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    // Refresh target1 so target2 becomes LRU.
+    await ensureCachedMobileResource(sizeClient, target1, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(sizeClient, target3, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    expect(memLru.files.has("res_2-doc2.pdf")).toBe(false);
+    expect(memLru.files.has("res_1-video.mp4")).toBe(true);
+    expect(memLru.files.has("res_3-doc3.pdf")).toBe(true);
+    expect(await getMobileAttachmentCacheBytes({ storage: memLru.storage })).toBe(220);
+
+    // 3. Single file exceeding maxBytes evicts others and is itself evicted on next cache write.
+    const hugeTarget = { filename: "huge.mkv", href: "/api/v1/resources/res_huge/blob", kind: "attachment", resourceId: "res_huge" };
+    const memHuge = createMemoryCacheStorage(async (files, input) => {
+      const size = input.fileName.startsWith("res_huge") ? 400 : 80;
+      files.set(input.fileName, { size });
+      return { status: 200, byteSize: size, etag: null };
+    });
+    const hugeClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_huge" ? 400 : 80, updatedAt: null }),
+    };
+    await ensureCachedMobileResource(hugeClient, target1, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(hugeClient, hugeTarget, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    expect(Array.from(memHuge.files.keys())).toEqual(["res_huge-huge.mkv"]);
+    await ensureCachedMobileResource(hugeClient, target2, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    expect(memHuge.files.has("res_huge-huge.mkv")).toBe(false);
+    expect(Array.from(memHuge.files.keys())).toEqual(["res_2-doc2.pdf"]);
+
+    await clearMobileAttachmentCache({ storage: memHuge.storage });
+    expect(await getMobileAttachmentCacheBytes({ storage: memHuge.storage })).toBe(0);
+
+    // 4. Cancellation and non-2xx/socket errors clean up .part files and mask raw errors.
+    let rejectDownload = null;
+    const memFail = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 12 });
+      let cancelled = false;
+      input.onRegisterCancel?.(async () => {
+        cancelled = true;
+        rejectDownload?.();
+      });
+      await new Promise((resolve) => {
+        rejectDownload = resolve;
+      });
+      return cancelled ? null : { status: 200, byteSize: 12, etag: null };
+    });
+    let registeredCancel = null;
+    let resolveCancelReady = null;
+    const cancelReady = new Promise((resolve) => {
+      resolveCancelReady = resolve;
+    });
+    const pendingCancel = ensureCachedMobileResource(client, target1, options, {
+      onRegisterCancel: (fn) => {
+        if (fn) {
+          registeredCancel = fn;
+          resolveCancelReady?.();
+        }
+      },
+    }, { storage: memFail.storage, now });
+    await cancelReady;
+    await registeredCancel?.();
+    await expect(pendingCancel).rejects.toBeInstanceOf(MobileResourceCancelledError);
+    expect(Array.from(memFail.files.keys())).toEqual([]);
+
+    const memSocketError = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 10 });
+      throw new Error("Call to function 'FileSystem.downloadFileAsync' has been rejected: java.net.SocketException");
+    });
+    await expect(
+      ensureCachedMobileResource(client, target1, options, undefined, { storage: memSocketError.storage, now }),
+    ).rejects.toMatchObject({
+      name: "MobileResourceDownloadError",
+      message: "下载失败，请重试",
+    });
+    expect(Array.from(memSocketError.files.keys())).toEqual([]);
+  });
+
+  test("opens cached attachments with Android ACTION_VIEW and handles missing handler / iOS share fallback", async () => {
+    const createMemoryCacheStorage = (downloadImpl) => {
+      const files = new Map();
+      let index = [];
+      return {
+        files,
+        storage: {
+          ensureDirectory: async () => undefined,
+          listFiles: async () => Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
+          fileExists: async (name) => files.has(name),
+          getFileSize: async (name) => files.get(name)?.size ?? null,
+          readIndex: async () => [...index],
+          writeIndex: async (next) => { index = [...next]; },
+          deleteFile: async (name) => { files.delete(name); },
+          renameFile: async (fromName, toName) => {
+            const existing = files.get(fromName);
+            if (!existing) throw new Error("missing part");
+            files.set(toName, existing);
+            files.delete(fromName);
+          },
+          getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+          downloadToFile: (input) => downloadImpl(files, input),
+        },
+      };
+    };
+
+    const pdfTarget = { filename: "large-drawing.pdf", href: "/api/v1/resources/res_pdf/blob", kind: "attachment", resourceId: "res_pdf" };
+    const options = { baseUrl: "https://notes.example", token: "tok" };
+    let downloadCalls = 0;
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloadCalls += 1;
+      files.set(input.fileName, { size: 12_000_000 });
+      return { status: 200, byteSize: 12_000_000, etag: "\"v1\"" };
+    });
+    const client = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => ({ byteSize: 12_000_000, updatedAt: "2026-12-08T04:00:00Z" }),
+    };
+
+    const events = [];
+    const resultUri = await openMobileResourceWithApp(
+      client,
+      pdfTarget,
+      options,
+      {
+        beforeSystemUi: async () => {
+          events.push("beforeSystemUi");
+        },
+      },
+      {
+        platformOs: "android",
+        storage: mem.storage,
+        now: () => 2000,
+        getContentUriAsync: async (fileUri) => {
+          events.push(`getContentUri:${fileUri}`);
+          return "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf";
+        },
+        startActivityAsync: async (action, params) => {
+          events.push({ action, params });
+          return { resultCode: -1 };
+        },
+      },
+    );
+
+    expect(resultUri).toBe("file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf");
+    expect(downloadCalls).toBe(1);
+    expect(events).toEqual([
+      "beforeSystemUi",
+      "getContentUri:file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf",
+      {
+        action: "android.intent.action.VIEW",
+        params: {
+          data: "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf",
+          type: "application/pdf",
+          flags: 1,
+        },
+      },
+    ]);
+
+    // Second open reuses cache (no duplicate download) and maps ActivityNotFoundException cleanly.
+    await expect(
+      openMobileResourceWithApp(
+        client,
+        pdfTarget,
+        options,
+        undefined,
+        {
+          platformOs: "android",
+          storage: mem.storage,
+          now: () => 3000,
+          getContentUriAsync: async () => "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf",
+          startActivityAsync: async () => {
+            throw new Error("android.content.ActivityNotFoundException: No Activity found to handle Intent { act=android.intent.action.VIEW }");
+          },
+        },
+      ),
+    ).rejects.toBeInstanceOf(MobileResourceOpenWithUnavailableError);
+    expect(downloadCalls).toBe(1);
+    expect(formatMobileResourceErrorMessage(new MobileResourceOpenWithUnavailableError())).toBe(
+      "没有找到可打开此文件的应用，请尝试「分享」或「下载」。",
+    );
+
+    // Non-Android (e.g. iOS) reuses share fallback.
+    const shareCalls = [];
+    await openMobileResourceWithApp(
+      client,
+      pdfTarget,
+      options,
+      undefined,
+      {
+        platformOs: "ios",
+        storage: mem.storage,
+        now: () => 4000,
+        shareFile: async (fileUri, shareOptions) => {
+          shareCalls.push({ fileUri, shareOptions });
+          return fileUri;
+        },
+      },
+    );
+    expect(shareCalls).toEqual([
+      {
+        fileUri: "file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf",
+        shareOptions: {
+          dialogTitle: "large-drawing.pdf",
+          mimeType: "application/pdf",
+        },
+      },
+    ]);
+  });
+});
