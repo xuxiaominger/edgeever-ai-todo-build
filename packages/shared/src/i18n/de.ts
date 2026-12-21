@@ -2185,12 +2185,14 @@ export const de = {
       "skills": {
         "summarize": "Zusammenfassen",
         "improve": "Schreibstil verbessern",
-        "translate": "Übersetzen"
+        "translate": "Übersetzen",
+        "todo": "KI-Aufgaben"
       },
       "skillPrompts": {
         "summarize": "Fasse zusammen, was ich gerade ansehe, und antworte mit der Zusammenfassung. Behaupte nicht, dass die Notiz bearbeitet wurde. Schlage eine Bearbeitung der Notiz nur vor, wenn ich eine Änderung der Notiz wünsche.",
         "improve": "Verbessere den Schreibstil dessen, was ich gerade ansehe, und antworte mit dem überarbeiteten Text. Behaupte nicht, dass die Notiz bearbeitet wurde. Schlage eine Bearbeitung der Notiz nur vor, wenn ich eine Änderung der Notiz wünsche.",
-        "translate": "Übersetze das, was ich gerade ansehe, und antworte mit der Übersetzung. Behaupte nicht, dass die Notiz bearbeitet wurde. Schlage eine Bearbeitung der Notiz nur vor, wenn ich eine Änderung der Notiz wünsche."
+        "translate": "Übersetze das, was ich gerade ansehe, und antworte mit der Übersetzung. Behaupte nicht, dass die Notiz bearbeitet wurde. Schlage eine Bearbeitung der Notiz nur vor, wenn ich eine Änderung der Notiz wünsche.",
+        "todo": "Wandle jede Zeile, die mit /todo beginnt, in eine Markdown-Aufgabe mit Fälligkeit um. Behalte den übrigen Inhalt und die Reihenfolge bei."
       },
       "slash": {
         "summarize": "Aktuellen Text zusammenfassen",
