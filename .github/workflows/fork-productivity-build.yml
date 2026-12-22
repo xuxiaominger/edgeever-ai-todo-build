@@ -367,12 +367,19 @@ jobs:
           name: edgeever-productivity-macos-x64
           path: release-src/macos-x64
 
+      - name: Download Super Productivity bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: edgeever-super-productivity-bundle
+          path: release-src/bundle/productivity
+
       - name: Assemble release assets
         run: |
           set -euo pipefail
           version="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")"
           mkdir -p release-assets
           (cd release-src/web && zip -qr "$GITHUB_WORKSPACE/release-assets/EdgeEver-${version}-productivity-web.zip" .)
+          (cd release-src/bundle && zip -qr "$GITHUB_WORKSPACE/release-assets/EdgeEver-${version}-productivity-bundle.zip" productivity)
           cp release-src/windows/* release-assets/
           cp release-src/macos-arm64/* release-assets/
           cp release-src/macos-x64/* release-assets/
