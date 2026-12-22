@@ -15,6 +15,7 @@ import {
   hasLocalMirrorData,
   isLocalMirrorInitialized,
   listLocalMemos,
+  listLocalTodoMemos,
   listLocalNotebooks,
   listLocalTemplates,
   putLocalTemplate,
@@ -580,6 +581,26 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       limit: params.limit,
     });
     return remote;
+  },
+
+  /**
+   * Fast local read of notes that contain checklist tasks (productivity
+   * bridge). The browser mirror is the single source: populate it with one
+   * incremental sync when this tab has never synced (for example a fresh tab
+   * opened straight on /productivity), then read IndexedDB. Never returns an
+   * empty list on failure, so a transient error cannot wipe Super Productivity
+   * tasks that came from notes.
+   */
+  async listTodoMemos() {
+    const local = await listLocalTodoMemos(scope);
+    if (local) return local;
+    if (isBrowserOffline()) {
+      throw new Error("productivity_todo_memos_unavailable_offline");
+    }
+    await syncLocalMirror(scope);
+    const synced = await listLocalTodoMemos(scope);
+    if (synced) return synced;
+    throw new Error("productivity_todo_memos_unavailable");
   },
 
   async getMemo(memoId, includeDeleted = false) {

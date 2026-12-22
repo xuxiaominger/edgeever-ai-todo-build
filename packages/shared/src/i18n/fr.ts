@@ -733,6 +733,10 @@ export const fr = {
     missingTitle: "Espace de productivité indisponible",
     missingDescription: "Le paquet Super Productivity est absent de cette version. Reconstruisez l’application web avec le paquet de productivité, puis réessayez.",
     retry: "Réessayer",
+    tasksSyncing: "Synchronisation des tâches des notes…",
+    tasksSynced: "Tâches des notes synchronisées",
+    tasksSyncedCount: "Tâches des notes synchronisées : {{count}}",
+    tasksSyncFailed: "Tâches des notes non synchronisées — nouvelle tentative à venir",
   },
   nav: {
     mobileMain: "Navigation principale mobile",

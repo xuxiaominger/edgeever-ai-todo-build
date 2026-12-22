@@ -21,6 +21,7 @@ export * from "./notebooks";
 export * from "./startup-notebook";
 export * from "./pdf-attachment";
 export * from "./poster";
+export * from "./productivity-task-sync";
 export * from "./public-demo";
 export * from "./resource-links";
 export * from "./schemas";

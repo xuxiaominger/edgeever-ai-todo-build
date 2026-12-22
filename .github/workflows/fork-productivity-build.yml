@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Preview release tag"
         required: false
-        default: "v2.57.0-productivity.1"
+        default: "v2.57.0-note-sync.1"
         type: string
 
 permissions:
@@ -388,22 +388,20 @@ jobs:
           set -euo pipefail
           tag="${RELEASE_TAG:-v2.57.0-productivity.1}"
           notes="$(cat <<'NOTES'
-          ## 效率工作台预览版（Super Productivity 20.4.0）
+          ## 主要更新
 
-          - 在 EdgeEver 的网站、macOS 与 Windows 桌面客户端和 Android 客户端中加入「效率 / Productivity」入口。
-          - 工作台内嵌 Super Productivity 20.4.0 完整 Web 应用（MIT）：任务/子任务、项目、标签、Today、Planner、Schedule、Boards、Pomodoro/Flowtime/倒计时、时间统计、习惯、备注、提醒/重复任务、日历集成、Jira/GitHub/GitLab 等 issue 集成、插件与主题、WebDAV/Dropbox/SuperSync 同步等。
-          - 网站包是 `apps/web/dist` 的完整静态站点。请先把网站包部署到你的 EdgeEver 实例，再安装 Android APK（APK 会从 `<实例地址>/productivity/index.html` 加载工作台）。
-          - macOS 为未签名安装包：首次打开请右键 EdgeEver.app → 打开。Windows 为未签名的 x64 Preview 安装包。Android 为 arm64-v8a 签名 APK。
-          - 数据说明：Super Productivity 使用自身的本地 IndexedDB 与同步配置，不写入 EdgeEver 笔记数据库；Web、桌面与 Android 各自独立，跨设备请配置 Super Productivity 设置里的同步。
-          - 已知限制：桌面壳内嵌的是 Super Productivity Web 版（不含其 Electron 托盘、空闲检测、全局快捷键），Android 使用 WebView（不含上游 Capacitor 原生插件）；未接入 iOS 客户端。
+          - EdgeEver 笔记里新增或修改的复选框任务（`- [ ]` / `- [x]`，包括用 `/ ` 语法、AI 或编辑器添加的项）现在会自动同步到「效率 / Productivity」工作台里的「EdgeEver 笔记」项目，Web、桌面端和 Android 均支持。
+          - 任务文本、完成状态、`due` / `scheduled` 日期时间、`remind` 提醒和 `priority` 优先级会映射到 Super Productivity；重复刷新不会产生重复任务，删除或取消勾选的笔记项会同步移除或更新对应任务。
+          - 同步是单向的（笔记 → Super Productivity），在效率工作台里勾选或编辑不会回写笔记；只操作「EdgeEver 笔记」项目中由同步创建的任务，其余项目、标签、时间追踪等原有功能保持原样。
+          - 保留之前的全部功能：`/ ` 本地待办语法、AI 任务技能、@ 笔记链接与新建笔记等。
 
-          ---
+          ## Key Changes
 
-          ## EdgeEver Productivity preview (Super Productivity 20.4.0)
+          - Checklist tasks added or edited in EdgeEver notes (plain `- [ ]` / `- [x]`, `/ ` syntax, AI or editor) now sync automatically into the "EdgeEver 笔记" project inside the Productivity workspace on web, desktop and Android.
+          - Task text, completion, due/scheduled date-time, reminders and priority map to Super Productivity; repeated reloads never duplicate tasks, and removed or re-checked items update or remove their tasks accordingly.
+          - Sync is one-way (notes → Super Productivity): ticking or editing inside the workspace never rewrites the note, and only bridge-owned tasks in the notes project are touched. All existing features (local `/ ` todo syntax, AI tasks skill, @ note links and new-note creation) are preserved.
 
-          Embedded Super Productivity workspace on web, macOS/Windows desktop and Android.
-          Deploy the website bundle to your EdgeEver instance before using the Android app.
-          Desktop builds are unsigned. Task data stays in Super Productivity's own local-first store and sync providers; it is not merged into EdgeEver notes.
+          > 资源包 / bundle: `EdgeEver-2.57.0-productivity-bundle.zip` · 网站 / web: `EdgeEver-2.57.0-productivity-web.zip` · macOS (unsigned) · Windows x64 preview (unsigned) · 这是预发布构建，请用 SHA256SUMS 校验。 / Pre-release custom build — verify with SHA256SUMS.
           NOTES
           )"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

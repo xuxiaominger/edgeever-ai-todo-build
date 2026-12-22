@@ -29,6 +29,7 @@
   "exclude": [
     "apps/mobile",
     "apps/ios/EditorSource",
-    "apps/web/public/productivity"
+    "apps/web/public/productivity",
+    "apps/web/dist"
   ]
 }

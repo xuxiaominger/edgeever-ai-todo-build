@@ -575,6 +575,10 @@ export const enUS = {
     missingTitle: "Productivity workspace unavailable",
     missingDescription: "The Super Productivity bundle is missing from this build. Rebuild the web app with the productivity bundle, then try again.",
     retry: "Try again",
+    tasksSyncing: "Syncing note tasks…",
+    tasksSynced: "Note tasks synced",
+    tasksSyncedCount: "{{count}} note tasks synced",
+    tasksSyncFailed: "Note tasks not synced — will retry",
   },
   nav: {
     mobileMain: "Mobile primary navigation",

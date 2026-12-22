@@ -14,6 +14,7 @@ export * from "./ai-tag-suggestions";
 export * from "./ai-selection";
 export * from "./todo-syntax";
 export * from "./todo-syntax-editor";
+export * from "./productivity-task-sync";
 export * from "./attachment-kind";
 export * from "./attachment-metadata";
 export * from "./mobile-content-compatibility";

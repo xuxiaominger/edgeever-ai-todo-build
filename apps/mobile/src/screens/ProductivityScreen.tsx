@@ -1,16 +1,31 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import type { MobileEdgeEverClient } from "@edgeever/client/mobile";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Linking, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { ActivityIndicator, AlertTriangle, ChevronLeft, RefreshCw } from "../components/icons";
 import { Pressable, Text } from "../components/LocalizedText";
 import { SAFE_DOM_WEBVIEW_PROPS } from "../lib/mobile-dom";
 import { getMobileCatalog, useMobileLocale } from "../lib/mobile-locale";
 import { isSameProductivityOrigin, resolveMobileProductivityUrl } from "../lib/productivity-url";
+import {
+  buildMobileProductivitySnapshot,
+  createProductivityBridgeInjectScript,
+  loadMobileProductivityTaskMemos,
+  parseMobileProductivityBridgeEvent,
+} from "../lib/productivity-task-source";
 
 type ProductivityScreenProps = {
   baseUrl: string;
   onClose: () => void;
+  /** Client used for the one-time mirror bootstrap when needed. */
+  client?: MobileEdgeEverClient | null;
+  /** Mobile data scope (`createMobileDataScope(baseUrl, userId)`). */
+  dataScope?: string;
 };
+
+const FALLBACK_REFRESH_MS = 15_000;
+const READY_RETRY_MS = 2_500;
+const READY_RETRIES = 4;
 
 /**
  * EdgeEver's mobile entry point for Super Productivity. The full upstream web
@@ -18,8 +33,11 @@ type ProductivityScreenProps = {
  * uses the same IndexedDB implementation and the same sync providers as the
  * web and desktop clients. The thin native header mirrors EdgeEver's mobile
  * chrome; everything below it is the untouched Super Productivity UI.
+ *
+ * Note checklist items are pushed one-way into Super Productivity's
+ * "EdgeEver 笔记" project through the bridge bundled in the static app.
  */
-export const ProductivityScreen = ({ baseUrl, onClose }: ProductivityScreenProps) => {
+export const ProductivityScreen = ({ baseUrl, onClose, client = null, dataScope = "" }: ProductivityScreenProps) => {
   const { resolvedLocale } = useMobileLocale();
   const copy = getMobileCatalog(resolvedLocale).productivity;
   const appUrl = useMemo(() => resolveMobileProductivityUrl(baseUrl), [baseUrl]);
@@ -28,11 +46,164 @@ export const ProductivityScreen = ({ baseUrl, onClose }: ProductivityScreenProps
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Refs keep the latest state for async reads and WebView callbacks.
+  const mountedRef = useRef(true);
+  const bridgeReadyRef = useRef(false);
+  const lastDigestRef = useRef<string | null>(null);
+  const inFlightRef = useRef<Promise<void> | null>(null);
+  const queuedRef = useRef(false);
+  const requestCounterRef = useRef(0);
+  const pendingRequestIdRef = useRef<string | null>(null);
+  const readyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clientRef = useRef(client);
+  const scopeRef = useRef(dataScope);
+  clientRef.current = client;
+  scopeRef.current = dataScope;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const injectMessage = useCallback((message: ReturnType<typeof buildMobileProductivitySnapshot>["message"]) => {
+    const view = webViewRef.current;
+    if (!view) return;
+    try {
+      // react-native-webview may return a promise-like on some versions.
+      const result: unknown = view.injectJavaScript(createProductivityBridgeInjectScript(message));
+      if (result && typeof (result as Promise<unknown>).then === "function") {
+        void (result as Promise<unknown>).catch(() => undefined);
+      }
+    } catch {
+      // The WebView is between documents; the ready event will retry.
+    }
+  }, []);
+
+  const startSync = useCallback(
+    async (force: boolean): Promise<void> => {
+      if (!mountedRef.current || !bridgeReadyRef.current) return;
+      const scope = scopeRef.current;
+      if (!scope) return;
+      try {
+        const memos = await loadMobileProductivityTaskMemos(clientRef.current, scope);
+        if (!mountedRef.current || !bridgeReadyRef.current) return;
+        const requestId = `ee-m-${reloadKey}-${++requestCounterRef.current}`;
+        const built = buildMobileProductivitySnapshot(memos, requestId);
+        const shouldPost = force || built.digest !== lastDigestRef.current || lastDigestRef.current === null;
+        if (!shouldPost) return;
+        lastDigestRef.current = built.digest;
+        pendingRequestIdRef.current = requestId;
+        injectMessage(built.message);
+      } catch {
+        // Keep the tasks already in Super Productivity untouched; the next
+        // visibility change / interval / ready event retries automatically.
+      }
+    },
+    [injectMessage, reloadKey],
+  );
+
+  const requestSync = useCallback(
+    (force = false) => {
+      if (inFlightRef.current) {
+        queuedRef.current = true;
+        return;
+      }
+      const run = startSync(force).finally(() => {
+        inFlightRef.current = null;
+        if (queuedRef.current && mountedRef.current) {
+          queuedRef.current = false;
+          requestSync(force);
+        }
+      });
+      inFlightRef.current = run;
+    },
+    [startSync],
+  );
+  const requestSyncRef = useRef(requestSync);
+  useEffect(() => {
+    requestSyncRef.current = requestSync;
+  }, [requestSync]);
+
+  // While visible in the WebView, re-check the local mirror periodically and
+  // whenever the app returns to the foreground (a sync may have delivered new
+  // note tasks meanwhile).
+  useEffect(() => {
+    const onAppState = (next: string) => {
+      if (next === "active") requestSyncRef.current(false);
+    };
+    const subscription = AppState.addEventListener("change", onAppState);
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") requestSyncRef.current(false);
+    }, FALLBACK_REFRESH_MS);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, []);
+
+  const markReadyAndSync = useCallback(() => {
+    for (const timer of readyTimersRef.current) clearTimeout(timer);
+    readyTimersRef.current = [];
+    bridgeReadyRef.current = true;
+    // A freshly loaded WebView must receive the full snapshot even if notes
+    // did not change since the last document was alive.
+    lastDigestRef.current = null;
+    requestSyncRef.current(true);
+  }, []);
+
+  const handleMessage = useCallback(
+    (event: { nativeEvent: { data: string } }) => {
+      const parsed = parseMobileProductivityBridgeEvent(event.nativeEvent.data);
+      if (parsed.type === "ready") {
+        markReadyAndSync();
+        return;
+      }
+      if (parsed.type === "applied") {
+        if (parsed.requestId && pendingRequestIdRef.current && parsed.requestId !== pendingRequestIdRef.current) return;
+        if (parsed.error) return;
+        return;
+      }
+    },
+    [markReadyAndSync],
+  );
+
+  const scheduleReadyRetries = useCallback(() => {
+    for (const timer of readyTimersRef.current) clearTimeout(timer);
+    readyTimersRef.current = [];
+    for (let index = 1; index <= READY_RETRIES; index += 1) {
+      readyTimersRef.current.push(
+        setTimeout(() => {
+          if (!bridgeReadyRef.current) requestSyncRef.current(true);
+        }, READY_RETRY_MS * index),
+      );
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      for (const timer of readyTimersRef.current) clearTimeout(timer);
+      readyTimersRef.current = [];
+    },
+    [],
+  );
+
   const reload = useCallback(() => {
     setError(null);
     setLoading(true);
     setReloadKey((value) => value + 1);
+    bridgeReadyRef.current = false;
+    lastDigestRef.current = null;
+    pendingRequestIdRef.current = null;
   }, []);
+
+  // Every reload mounts a new WebView document: clear readiness for it.
+  useEffect(() => {
+    bridgeReadyRef.current = false;
+    lastDigestRef.current = null;
+    pendingRequestIdRef.current = null;
+  }, [reloadKey, appUrl]);
 
   const handleShouldStartLoad = useCallback(
     (request: { url: string }) => {
@@ -102,7 +273,11 @@ export const ProductivityScreen = ({ baseUrl, onClose }: ProductivityScreenProps
               allowsBackForwardNavigationGestures
               originWhitelist={["*"]}
               onLoadStart={() => setLoading(true)}
-              onLoadEnd={() => setLoading(false)}
+              onLoadEnd={() => {
+                setLoading(false);
+                scheduleReadyRetries();
+              }}
+              onMessage={handleMessage}
               onError={(event) => {
                 setLoading(false);
                 setError(event.nativeEvent.description || copy.missingDescription);

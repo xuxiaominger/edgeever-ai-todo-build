@@ -11,7 +11,7 @@ import { unzipSync } from "fflate";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "apps", "web", "public");
 const target = join(publicDir, "productivity");
-const defaultUrl = "https://github.com/xuxiaominger/edgeever-ai-todo-build/releases/download/v2.57.0-local-todo.1/EdgeEver-2.57.0-productivity-bundle.zip";
+const defaultUrl = "https://github.com/xuxiaominger/edgeever-ai-todo-build/releases/download/v2.57.0-note-sync.1/EdgeEver-2.57.0-productivity-bundle.zip";
 const url = process.env.EDGE_EVER_PRODUCTIVITY_BUNDLE_URL?.trim() || defaultUrl;
 
 if (existsSync(join(target, "index.html")) && existsSync(join(target, "EDGEEVER-BUNDLE.json"))) {

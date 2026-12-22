@@ -47,6 +47,51 @@ SuperSync，均在设置页内配置）。Web、桌面、Android 各自拥有独
 `/productivity/` 下的静态资源与 EdgeEver 的其他前端静态资源一样可以匿名读取
 （不含任何用户数据）；`/productivity` 这个 EdgeEver 路由本身仍要求登录。
 
+## 笔记任务 → Super Productivity（单向桥接）
+
+EdgeEver 笔记里的复选框任务（`- [ ]` / `- [x]`，包括通过 `/ ` 语法、AI 或编辑器
+新增的项）会自动同步到效率工作台里名为 **「EdgeEver 笔记」** 的专用项目：
+
+- **方向**：单向，笔记 → Super Productivity。在 Super Productivity 中勾选、修改
+  标题或移动任务不会回写笔记；只有笔记中的对应项发生变化时才会覆盖该任务的
+  字段。在 Super Productivity 里删除的 `ee_*` 任务，只要笔记里仍有该项，下次
+  快照会重新创建；把任务移到其他项目或归档后则由用户控制，不再改动。
+- **同步范围**：非删除状态且包含复选框项的笔记。读取的是笔记保存后的最新内容
+  （Web/桌面走本地镜像 IndexedDB 或桌面 sidecar `memo.listTodoMemos`；Android
+  走 SQLite 本地镜像，首次进入时如镜像为空会先做一次同步）。
+- **字段映射**：标题 = 任务文本（去掉字段语法后的正文）；完成状态 = 复选框；
+  `[due:: YYYY-MM-DD HH:mm]` 为定时 `dueWithTime`，只有日期的 `[due:: YYYY-MM-DD]`
+  为全天 `dueDay`，没有 `due` 时用 `[scheduled::]` 作为日期兜底；
+  `[remind::]` 仅在有日期/时间时生效；`[priority:: high/medium/low]`（含中文
+  高/中/低）映射为 3/2/1。嵌套的子项也会作为独立顶层任务出现。没有日期的任务
+  只出现在「EdgeEver 笔记」项目，不进入 Today。
+- **ID 与幂等**：每个任务 ID 为 `ee_<16 位十六进制>_<出现序号>`，由笔记 ID + 归一化
+  后的任务标题（不区分大小写、空白规范化）哈希得到，同名任务用序号消歧。重复
+  刷新/重开工作台不会产生重复任务；在标题外插入其他任务不影响已有 ID；修改标题
+  会删除旧任务并新建一个。删除或勾选笔记里的项会同步删除（放入 Super
+  Productivity 的 Recently Deleted）或更新状态。
+- **传输**：Web/桌面端由 `ProductivityWorkspacePage` 读取任务快照，通过
+  `iframe.contentWindow.postMessage` 发送 `edgeever:productivity:task-snapshot`
+  消息（协议版本 1）。Super Productivity 内的注入桥接
+  （`scripts/productivity-bridge/productivity-bridge.ts`，构建时拷贝到上游
+  `src/app/edgeever/productivity-bridge.ts` 并在 `src/main.ts` 引导完成后调用）
+  校验来源、协议与字段后，以单个快照串行应用到 store 和 op-log（因此也会随
+  Super Productivity 自己的同步同步到其他设备）。桥接在就绪时广播
+  `edgeever:productivity:bridge-ready`；应用完成后回发
+  `edgeever:productivity:task-snapshot-applied` 与计数，页面右上角显示同步状态。
+- **刷新时机**：iframe 加载桥接就绪、页面可见/窗口获得焦点、其他标签页通过
+  `BroadcastChannel("edgeever:mirror")` 通知笔记变更、每 20 秒的兜底刷新，以及
+  用户点击刷新按钮。读取失败时保留上次快照（不会把现有任务清空），下次自动
+  重试。Android 通过 WebView `onMessage` 接收就绪事件，并用
+  `injectJavaScript` 调用桥接的 `window.__edgeeverProductivityBridge.receive`；
+  在 App 回到前台及每 15 秒兜底检查本地镜像。
+- **仅操作专用项目**：桥接只创建/更新/删除「EdgeEver 笔记」项目中符合 `ee_*`
+  ID 格式的任务；用户自己在该项目或其他项目里创建的任务不受影响。用户从
+  「EdgeEver 笔记」项目移走后，桥接不再覆盖它。其他 Super Productivity 功能
+  （项目、标签、Today/Planner、时间追踪、习惯、插件、主题、同步）保持上游原样。
+- **关于已有数据的说明**：任务只存在 Super Productivity 自己的本地/同步数据里，
+  EdgeEver 笔记数据库不保存 Super Productivity 的任务状态。
+
 ## 可复现构建
 
 上游源码不进本仓库（其数千个 Angular 规格会干扰 EdgeEver 的 `bun test`）。
@@ -56,9 +101,12 @@ SuperSync，均在设置页内配置）。Web、桌面、Android 各自拥有独
 node scripts/build-productivity-bundle.mjs --source /path/to/super-productivity
 ```
 
-脚本会执行 `npm ci`、`npm run buildFrontend:prodWeb`，校验产物标题，再把
-`dist/browser` 复制到 `apps/web/public/productivity`，并附带上游许可证和
-`EDGEEVER-BUNDLE.json`。为控制仓库体积，脚本会删掉上游为生产环境输出的
+脚本会在构建前把 `scripts/productivity-bridge/productivity-bridge.ts` 注入上游
+源码并修改 `src/main.ts`（幂等），执行 `npm ci`、`npm run buildFrontend:prodWeb`，
+校验产物标题，并用 `validateProductivityBundle` 确认桥接协议标记没有被
+tree-shake，随后把 `dist/browser` 复制到 `apps/web/public/productivity`，附带
+上游许可证、`EDGEEVER-BUNDLE.json`（含 `edgeeverBridge` 版本、协议与摘要）以及
+同步状态所需的界面文案（九种语言）。为控制仓库体积，脚本会删掉上游为生产环境输出的
 `*.map` 调试文件（约 33 MB），只保留运行时产物。生成目录不入 Git（其中有
 上游打包的公开 OAuth 客户端标识，会被 GitHub 推送保护拦截）；请先运行脚本
 或从 CI 资源包解压到 `apps/web/public/productivity`，再运行
@@ -78,7 +126,21 @@ macOS DMG/ZIP 构件。
 - `apps/web/src/components/NotebookPane.tsx`：展开侧栏与折叠图标栏入口；
 - `apps/mobile/src/screens/ProductivityScreen.tsx`：Android WebView 容器；
 - `apps/mobile/src/screens/WorkspaceScreen.tsx`：移动端底部导航入口；
-- `apps/mobile/src/lib/productivity-url.ts`：移动端 URL/同源判断。
+- `apps/mobile/src/lib/productivity-url.ts`：移动端 URL/同源判断；
+- `packages/shared/src/productivity-task-sync.ts`：笔记复选框 → 任务快照的纯函数
+  契约（公共，Web/桌面/Android 共用）；
+- `scripts/productivity-bridge/productivity-bridge.ts` 与
+  `scripts/productivity-bridge/build-productivity-bridge.mjs`：注入 Super
+  Productivity 的桥接源码、main.ts 补丁与产物校验；
+- `apps/web/src/lib/productivity-task-source.ts`：Web/桌面端读取笔记并构建快照；
+- `apps/web/src/lib/local-mirror.ts` 的 `listLocalTodoMemos` 与
+  `apps/web/src/lib/repository.ts` 的 `listTodoMemos`：本地镜像/桌面侧边栏的
+  任务笔记快速读取（Web 端首次无镜像时触发一次同步）；
+- `apps/mobile/src/lib/productivity-task-source.ts` 与
+  `apps/mobile/src/lib/productivity-task-bridge.ts`：Android 读取 SQLite 镜像并把
+  快照注入 WebView；
+- `scripts/ensure-productivity-bundle.mjs`：构建时若缺少资源包则从构建仓库的
+  预发布资源下载带桥接的版本。
 
 ## 边界与已知限制
 
@@ -90,7 +152,15 @@ macOS DMG/ZIP 构件。
   系统通知和工作日程等原生插件能力；它依赖能访问实例网络加载 `/productivity/`。
 - 本次按照需求交付 Web、macOS、Windows、Android；iOS 原生客户端（仓库内的
   `apps/ios`）未接入该模块。
-- 任务数据与 EdgeEver 笔记/AI 功能是并列的两个数据域，互不联动。
+- 任务同步是单向的（笔记 → Super Productivity）：在超级生产力里勾选/编辑不会
+  回写笔记；不支持在 Super Productivity 里创建任务后反向生成笔记。
+- 任务标题/备注只取复选框段落的文本及 `due/scheduled/remind/priority` 字段；
+  重复规则（`repeat`）、开始日期（`start`）目前不映射为 Super Productivity 的
+  重复任务或开始日期。修改任务标题会重建任务（旧任务进入 Recently Deleted），
+  任务内已记录的时间会随之丢失。
+- 嵌套清单项会变成独立顶层任务，不保留父子层级。
+- 多个浏览器标签页同时打开效率工作台时，后写入的页面会覆盖快照状态；请尽量
+  只在一个标签页里编辑同一批笔记任务。
 
 ## 回滚
 
@@ -106,10 +176,29 @@ macOS DMG/ZIP 构件。
 EdgeEver now ships Super Productivity 20.4.0's complete web app as a static
 sub-app at `/productivity/`. The authenticated `/productivity` route embeds it
 in an iframe on web/desktop and in a WebView on Android, with one sidebar/bottom
-navigation entry and a slim "back to notes / reload" shell strip. Task data
-remains Super Productivity's own local-first data and sync providers; it is not
-merged into EdgeEver's note database. Desktop packaging uses upstream's web
-mode (no Super Productivity Electron main-process features), Android does not
+navigation entry and a slim "back to notes / reload" shell strip.
+
+Checklist items in EdgeEver notes (plain `- [ ]` / `- [x]`, items added with the
+`/ ` slash syntax, by AI, or in the editor) are pushed one-way into a dedicated
+Super Productivity project named "EdgeEver 笔记" (ID `EDGEEVER_NOTES_PROJECT`).
+A small bridge injected into the upstream bundle at build time
+(`scripts/productivity-bridge/productivity-bridge.ts` + `src/main.ts` patch)
+validates a versioned snapshot message from the host iframe/WebView and applies
+it idempotently through Super Productivity's own store and op-log:
+`[due:: YYYY-MM-DD[ HH:mm]]` (or `[scheduled::]` fallback) maps to due date/time,
+`[remind::]` to a reminder when a schedule exists, `[priority:: high|medium|low]`
+to 3/2/1, checkbox state to done, nested items become independent top-level
+tasks, and deterministic `ee_<hash>_<n>` IDs avoid duplicates across reloads and
+snapshot pushes. The host reads checklists from the local mirror (web/desktop
+IndexedDB or desktop sidecar `memo.listTodoMemos`, Android SQLite) and triggers
+a sync when empty; a failed read keeps the previous tasks instead of clearing
+them. Sync is one-way (notes → Super Productivity): ticking or editing a task in
+Super Productivity never rewrites the note, and tasks created by hand are never
+touched. Repeat/start dates, subtask hierarchy in Super Productivity, and
+reverse sync are not implemented. Desktop packaging uses upstream's web mode
+(no Super Productivity Electron main-process features), Android does not
 include upstream's Capacitor native plugins, and iOS was not part of this
-delivery. The upstream MIT licence and bundle metadata are shipped alongside
-the generated assets.
+delivery. Super Productivity's own local-first data and sync providers remain
+unchanged; the EdgeEver note database does not store Super Productivity task
+state. The upstream MIT licence and bundle metadata (including the bridge
+version/protocol/SHA-256) are shipped alongside the generated assets.

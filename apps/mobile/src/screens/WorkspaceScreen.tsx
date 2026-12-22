@@ -1532,7 +1532,12 @@ export const WorkspaceScreen = ({
       ) : null}
 
       {activeView === "productivity" ? (
-        <ProductivityScreen baseUrl={session?.baseUrl ?? ""} onClose={closeProductivity} />
+        <ProductivityScreen
+          baseUrl={session?.baseUrl ?? ""}
+          client={client}
+          dataScope={dataScope}
+          onClose={closeProductivity}
+        />
       ) : null}
 
       <MemoDetailModal

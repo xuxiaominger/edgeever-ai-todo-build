@@ -313,7 +313,7 @@ const AuthenticatedWorkspace = ({ siteManagement = false, productivity = false }
       )}
       <Suspense fallback={<AuthLoadingScreen />}>
         {productivity ? (
-          <ProductivityWorkspacePage />
+          <ProductivityWorkspacePage userId={session.user?.id ?? null} />
         ) : siteManagement ? (
           <NotebookSiteManagementPage />
         ) : (

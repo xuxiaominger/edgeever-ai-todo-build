@@ -733,6 +733,10 @@ export const de = {
     missingTitle: "Produktivitätsbereich nicht verfügbar",
     missingDescription: "Das Super-Productivity-Paket fehlt in diesem Build. Erstelle die Web-App erneut mit dem Produktivitätspaket und versuche es dann noch einmal.",
     retry: "Erneut versuchen",
+    tasksSyncing: "Notizaufgaben werden synchronisiert…",
+    tasksSynced: "Notizaufgaben synchronisiert",
+    tasksSyncedCount: "Synchronisierte Notizaufgaben: {{count}}",
+    tasksSyncFailed: "Notizaufgaben nicht synchronisiert – neuer Versuch folgt",
   },
   "nav": {
     "mobileMain": "Mobile Hauptnavigation",

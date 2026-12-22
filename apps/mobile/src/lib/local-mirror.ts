@@ -5,6 +5,7 @@ import {
   hasSyncStateReset,
   isSyncMetadataInitialized,
   splitSyncBootstrapWriteBatches,
+  memoHasNoteTasks,
   type MemoDetail,
   type MemoSummary,
   type Notebook,
@@ -243,6 +244,31 @@ export const resolveLocalMemo = async (scope: string, memoId: string): Promise<M
     memoId
   );
   return mapping ? getLocalMemo(scope, mapping.remote_id) : null;
+};
+
+/**
+ * Non-deleted local notes that contain checklist task items, for the
+ * productivity bridge. Returns null before this scope has ever synced so the
+ * caller can wait for / trigger an initial mirror sync instead of sending an
+ * empty snapshot that would clear tasks in Super Productivity.
+ */
+export const listLocalTodoMemos = async (scope: string): Promise<{ memos: MemoDetail[] } | null> => {
+  if (!(await isMobileLocalMirrorInitialized(scope))) return null;
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<StoredMemoRow>(
+    "SELECT data_json FROM mobile_memos WHERE scope = ? AND is_deleted = 0",
+    scope
+  );
+  const memos: MemoDetail[] = [];
+  for (const row of rows) {
+    try {
+      const memo = JSON.parse(row.data_json) as MemoDetail;
+      if (!memo.isDeleted && memoHasNoteTasks(memo)) memos.push(memo);
+    } catch {
+      // Ignore malformed local rows; the next sync repairs them.
+    }
+  }
+  return { memos };
 };
 
 export const upsertLocalMemo = async (scope: string, memo: MemoDetail) => {

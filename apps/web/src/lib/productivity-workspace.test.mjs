@@ -4,7 +4,10 @@ import {
   PRODUCTIVITY_APP_PATH,
   PRODUCTIVITY_WORKSPACE_PATH,
   isProductivityAppDocument,
+  isProductivityBridgeReadyMessage,
+  isProductivityBundleFrameUrl,
   resolveProductivityAppUrl,
+  resolveProductivityPostTargetOrigin,
 } from "./productivity-workspace.ts";
 
 const read = (relativePath) => readFileSync(new URL(relativePath, import.meta.url), "utf8");
@@ -44,7 +47,7 @@ describe("productivity workspace", () => {
     const page = read("../components/ProductivityWorkspacePage.tsx");
 
     expect(app).toContain('path={PRODUCTIVITY_WORKSPACE_PATH} element={<AuthenticatedWorkspace productivity />}');
-    expect(app).toContain("<ProductivityWorkspacePage />");
+    expect(app).toContain("<ProductivityWorkspacePage userId={session.user?.id ?? null} />");
     expect(page).toContain('src={PRODUCTIVITY_APP_PATH}');
     expect(page).toContain('navigate("/")');
     expect(page).toContain('t("productivity.missingTitle")');
@@ -70,5 +73,63 @@ describe("productivity workspace", () => {
       expect(catalog).toContain("navTitle:");
       expect(catalog).toContain("backToNotes:");
     }
+  });
+});
+
+describe("productivity task bridge wiring", () => {
+  test("the authenticated shell passes the user id to the workspace page", () => {
+    expect(read("../app/App.tsx")).toContain("<ProductivityWorkspacePage userId={session.user?.id ?? null} />");
+  });
+
+  test("the page pushes note task snapshots to the iframe bridge", () => {
+    const page = read("../components/ProductivityWorkspacePage.tsx");
+    expect(page).toContain("PRODUCTIVITY_SNAPSHOT_APPLIED_MESSAGE");
+    expect(page).toContain("isProductivityBridgeReadyMessage");
+    expect(read("./productivity-workspace.ts")).toContain("edgeever:productivity:bridge-ready");
+    expect(page).toContain("subscribeRepositoryMutations");
+    expect(page).toContain("loadProductivityTaskMemos");
+    expect(page).toContain("buildProductivitySnapshotFromMemos");
+    expect(page).toContain("target.postMessage(message, resolveProductivityPostTargetOrigin");
+    expect(page).not.toMatch(/\btitle="/);
+  });
+
+  test("the mobile screen injects snapshots into the WebView bridge", () => {
+    const screen = read("../../../mobile/src/screens/ProductivityScreen.tsx");
+    expect(screen).toContain("loadMobileProductivityTaskMemos");
+    expect(screen).toContain("parseMobileProductivityBridgeEvent");
+    expect(screen).toContain("onMessage={handleMessage}");
+  });
+
+  test("only the exact same-protocol bridge-ready message is accepted", () => {
+    expect(isProductivityBridgeReadyMessage({ type: "edgeever:productivity:bridge-ready", protocol: 1 }, 1)).toBe(true);
+    expect(isProductivityBridgeReadyMessage({ type: "edgeever:productivity:bridge-ready", protocol: 2 }, 1)).toBe(false);
+    expect(isProductivityBridgeReadyMessage({ type: "edgeever:productivity:task-snapshot", protocol: 1 }, 1)).toBe(false);
+    expect(isProductivityBridgeReadyMessage(null, 1)).toBe(false);
+    expect(resolveProductivityPostTargetOrigin("https://demo.edgever.org")).toBe("https://demo.edgever.org");
+    expect(resolveProductivityPostTargetOrigin("null")).toBe("*");
+    expect(resolveProductivityPostTargetOrigin("edgeever-app://app")).toBe("*");
+  });
+});
+
+describe("productivity bridge message source validation", () => {
+  test("accepts only the same-origin /productivity/index.html document", () => {
+    expect(isProductivityBundleFrameUrl("http://127.0.0.1:5173/productivity/index.html", "http://127.0.0.1:5173")).toBe(true);
+    expect(isProductivityBundleFrameUrl("https://demo.edgeever.org/productivity/index.html", "https://demo.edgeever.org")).toBe(true);
+    expect(isProductivityBundleFrameUrl("https://evil.example/productivity/index.html", "https://demo.edgeever.org")).toBe(false);
+    expect(isProductivityBundleFrameUrl("https://demo.edgeever.org/assets/x.html", "https://demo.edgeever.org")).toBe(false);
+    expect(isProductivityBundleFrameUrl("https://demo.edgeever.org/productivity/other.html", "https://demo.edgeever.org")).toBe(false);
+    expect(isProductivityBundleFrameUrl("not a url", "https://demo.edgeever.org")).toBe(false);
+  });
+
+  test("accepts the desktop edgeever-app://app scheme (opaque null origins)", () => {
+    expect(isProductivityBundleFrameUrl("edgeever-app://app/productivity/index.html", "null")).toBe(true);
+    expect(isProductivityBundleFrameUrl("edgeever-app://app/productivity/index.html", "edgeever-app://app")).toBe(true);
+    expect(isProductivityBundleFrameUrl("edgeever-app://evil/productivity/index.html", "null")).toBe(false);
+    expect(isProductivityBundleFrameUrl("edgeever-app://app/other.html", "null")).toBe(false);
+    expect(isProductivityBundleFrameUrl("https://evil.example/productivity/index.html", "null")).toBe(false);
+  });
+
+  test("the page rejects messages whose event.origin is not the bundled document", () => {
+    expect(read("../../src/components/ProductivityWorkspacePage.tsx")).toContain("isProductivityBundleFrameUrl(event.origin, window.location.origin)");
   });
 });

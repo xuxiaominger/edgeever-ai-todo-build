@@ -594,6 +594,10 @@ export const zhCN = {
     missingTitle: "效率工作台不可用",
     missingDescription: "此构建缺少 Super Productivity 资源包。请重新构建包含效率资源包的 Web 应用后再试。",
     retry: "重试",
+    tasksSyncing: "正在同步笔记任务…",
+    tasksSynced: "笔记任务已同步",
+    tasksSyncedCount: "已同步 {{count}} 条笔记任务",
+    tasksSyncFailed: "笔记任务暂未同步，将自动重试",
   },
   nav: {
     mobileMain: "移动端主导航",

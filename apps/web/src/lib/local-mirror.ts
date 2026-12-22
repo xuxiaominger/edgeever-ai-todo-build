@@ -24,6 +24,7 @@ import {
   resolveMemoListScope,
   resolveMemoContentDoc,
   resolveMergedMemoTitle,
+  memoHasNoteTasks,
   type MemoDetail,
   type MemoListScope,
   type MemoRevision,
@@ -358,6 +359,22 @@ export const getLocalMemo = async (scope: string, memoId: string) => {
 
 export const putLocalMemo = async (scope: string, memo: MemoDetail) => {
   await localDb.memos.put({ ...memo, scope });
+};
+
+/**
+ * Non-deleted local mirror notes whose document contains checklist items.
+ * Used by the productivity task bridge; returns null when this browser has not
+ * synced any mirror data yet so callers can fall back to the remote API.
+ */
+export const listLocalTodoMemos = async (scope: string): Promise<{ memos: MemoDetail[] } | null> => {
+  if (!(await isLocalMirrorInitialized(scope)) && !(await hasLocalMirrorData(scope))) {
+    return null;
+  }
+  const rows = await localDb.memos.where("scope").equals(scope).toArray();
+  const memos = rows
+    .filter((memo) => !memo.isDeleted && memoHasNoteTasks(memo))
+    .map(({ scope: _scope, ...memo }) => memo as MemoDetail);
+  return { memos };
 };
 
 export const isLocalMemoId = (memoId: string) =>

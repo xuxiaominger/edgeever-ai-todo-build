@@ -594,6 +594,10 @@ export const zhTW = {
     missingTitle: "效率工作台不可用",
     missingDescription: "此建置缺少 Super Productivity 資源包。請重新建置包含效率資源包的 Web 應用程式後再試。",
     retry: "重試",
+    tasksSyncing: "正在同步筆記任務…",
+    tasksSynced: "筆記任務已同步",
+    tasksSyncedCount: "已同步 {{count}} 條筆記任務",
+    tasksSyncFailed: "筆記任務尚未同步，將自動重試",
   },
   nav: {
     mobileMain: "移動端主導航",

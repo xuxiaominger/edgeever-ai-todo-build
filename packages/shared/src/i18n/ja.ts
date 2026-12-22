@@ -583,6 +583,10 @@ export const ja = {
     missingTitle: "生産性ワークスペースを利用できません",
     missingDescription: "このビルドには Super Productivity バンドルが含まれていません。生産性バンドルを含めて Web アプリを再ビルドしてから、もう一度お試しください。",
     retry: "再試行",
+    tasksSyncing: "ノートのタスクを同期中…",
+    tasksSynced: "ノートのタスクを同期しました",
+    tasksSyncedCount: "ノートのタスク {{count}} 件を同期しました",
+    tasksSyncFailed: "ノートのタスクが未同期です。再試行します",
   },
   nav: {
     mobileMain: "モバイルのメインナビゲーション",

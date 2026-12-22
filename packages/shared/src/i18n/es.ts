@@ -733,6 +733,10 @@ export const es = {
     missingTitle: "Espacio de productividad no disponible",
     missingDescription: "Falta el paquete de Super Productivity en esta compilación. Vuelve a compilar la aplicación web con el paquete de productividad e inténtalo de nuevo.",
     retry: "Reintentar",
+    tasksSyncing: "Sincronizando tareas de las notas…",
+    tasksSynced: "Tareas de las notas sincronizadas",
+    tasksSyncedCount: "Tareas de las notas sincronizadas: {{count}}",
+    tasksSyncFailed: "Tareas de las notas sin sincronizar; se reintentará",
   },
   "nav": {
     "mobileMain": "Navegación principal móvil",

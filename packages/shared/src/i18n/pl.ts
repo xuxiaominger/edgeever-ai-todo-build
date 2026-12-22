@@ -583,6 +583,10 @@ export const pl = {
     missingTitle: "Obszar produktywności niedostępny",
     missingDescription: "W tym kompilacie brakuje pakietu Super Productivity. Zbuduj ponownie aplikację webową z pakietem produktywności i spróbuj ponownie.",
     retry: "Spróbuj ponownie",
+    tasksSyncing: "Synchronizowanie zadań z notatek…",
+    tasksSynced: "Zadania z notatek zsynchronizowane",
+    tasksSyncedCount: "Zsynchronizowano zadania z notatek: {{count}}",
+    tasksSyncFailed: "Zadania z notatek niezsynchronizowane — ponowna próba",
   },
   nav: {
     mobileMain: "Główna nawigacja mobilna",

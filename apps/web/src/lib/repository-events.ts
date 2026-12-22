@@ -18,9 +18,27 @@ export type RepositoryMutationEvent =
 type RepositoryMutationListener = (event: RepositoryMutationEvent) => void;
 
 const listenersByScope = new Map<string, Set<RepositoryMutationListener>>();
+const MIRROR_CHANNEL = "edgeever:mirror";
+
+/**
+ * Tell other tabs/documents (for example an open /productivity workspace)
+ * that this scope's local mirror changed. Same-origin only; a no-op where
+ * BroadcastChannel is unavailable (old WebViews, tests).
+ */
+const announceMirrorChange = (scope: string) => {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel = new BroadcastChannel(MIRROR_CHANNEL);
+    channel.postMessage({ scope });
+    channel.close();
+  } catch {
+    // Broadcast failures must never affect the note mutation itself.
+  }
+};
 
 export const notifyRepositoryMutation = (scope: string, event: RepositoryMutationEvent) => {
   for (const listener of listenersByScope.get(scope) ?? []) listener(event);
+  announceMirrorChange(scope);
 };
 
 export const subscribeRepositoryMutations = (scope: string, listener: RepositoryMutationListener) => {
