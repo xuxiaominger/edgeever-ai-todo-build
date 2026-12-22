@@ -1,4 +1,4 @@
-name: Build EdgeEver Productivity (web + Windows + macOS)
+name: Build EdgeEver Productivity (web + Windows + macOS + Linux)
 
 on:
   workflow_dispatch:
@@ -213,6 +213,98 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  linux:
+    name: Linux x64 AppImage Preview
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-x64-bun-${{ hashFiles('bun.lock') }}
+
+      - name: Cache Rust dependencies and sidecar builds
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/desktop-sidecar/target
+          key: ${{ runner.os }}-x64-rust-${{ hashFiles('crates/desktop-sidecar/Cargo.lock', 'crates/desktop-sidecar/**/*.rs') }}
+          restore-keys: |
+            ${{ runner.os }}-x64-rust-
+
+      - name: Cache Electron downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: ${{ runner.os }}-x64-electron-${{ hashFiles('bun.lock', 'apps/desktop/package.json') }}
+
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [ "$attempt" = "3" ]; then
+              exit 1
+            fi
+            sleep "$((15 * attempt))"
+          done
+
+      - name: Download Super Productivity bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: edgeever-super-productivity-bundle
+          path: apps/web/public/productivity
+
+      - name: Build Web renderer for desktop
+        env:
+          EDGE_EVER_DESKTOP_BUILD: "1"
+        run: bun run build:web
+
+      - name: Build x64 Rust sidecar
+        run: cargo build --manifest-path crates/desktop-sidecar/Cargo.toml --release
+
+      - name: Package Linux AppImage
+        env:
+          EDGE_EVER_DESKTOP_ARCH: x64
+          EDGE_EVER_DESKTOP_TARGET: linux
+        run: bun scripts/run-desktop-builder.mjs --publish never
+
+      - name: Verify Linux package contains the productivity bundle
+        run: |
+          set -euo pipefail
+          productivity_index="release/desktop/linux-unpacked/resources/web/productivity/index.html"
+          test -f "$productivity_index"
+          grep -q '<title>Super Productivity</title>' "$productivity_index"
+          ls release/desktop/EdgeEver-*-linux-x64.AppImage
+
+      - name: Upload Linux AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: edgeever-productivity-linux-x64
+          path: |
+            release/desktop/EdgeEver-*-linux-x64.AppImage
+            release/desktop/latest-linux.yml
+          if-no-files-found: error
+          retention-days: 14
+
   macos:
     name: macOS arm64 + x64
     needs: bundle
@@ -332,8 +424,8 @@ jobs:
 
   release:
     name: Publish productivity preview release
-    needs: [web, windows, macos]
-    if: ${{ needs.web.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success' }}
+    needs: [web, windows, macos, linux]
+    if: ${{ needs.web.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.linux.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -367,6 +459,12 @@ jobs:
           name: edgeever-productivity-macos-x64
           path: release-src/macos-x64
 
+      - name: Download Linux x64 artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: edgeever-productivity-linux-x64
+          path: release-src/linux-x64
+
       - name: Download Super Productivity bundle
         uses: actions/download-artifact@v7
         with:
@@ -383,6 +481,7 @@ jobs:
           cp release-src/windows/* release-assets/
           cp release-src/macos-arm64/* release-assets/
           cp release-src/macos-x64/* release-assets/
+          cp release-src/linux-x64/* release-assets/
           ls -lh release-assets
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt

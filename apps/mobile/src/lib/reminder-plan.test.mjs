@@ -30,6 +30,31 @@ describe("reminder planning", () => {
     expect(parseReminderDateTime(undefined)).toBeNull();
   });
 
+  test("keeps second precision instead of truncating to the minute", () => {
+    expect(parseReminderDateTime("2026-12-23 15:40:30"))
+      .toBe(new Date(2026, 11, 23, 15, 40, 30).getTime());
+    expect(parseReminderDateTime("2026-12-23T15:40:30"))
+      .toBe(new Date(2026, 11, 23, 15, 40, 30).getTime());
+    expect(parseReminderDateTime("2026-12-23 15:40:00"))
+      .toBe(new Date(2026, 11, 23, 15, 40, 0).getTime());
+    // Out-of-range or malformed seconds are rejected, never silently rounded.
+    expect(parseReminderDateTime("2026-12-23 15:40:60")).toBeNull();
+    expect(parseReminderDateTime("2026-12-23 15:40:99")).toBeNull();
+    expect(parseReminderDateTime("2026-12-23 15:40:3")).toBeNull();
+  });
+
+  test("a second-precision reminder stays upcoming within the same minute", () => {
+    // 15:40:00 now, reminder at 15:40:30 → still 30s away, must not be dropped.
+    const now = new Date(2026, 11, 23, 15, 40, 0).getTime();
+    const planned = planReminderNotifications(
+      [memo({ contentMarkdown: "- [ ] 吃饭 [remind:: 2026-12-23 15:40:30]" })],
+      { now },
+    );
+    expect(planned).toHaveLength(1);
+    expect(planned[0].fireAt).toBe(new Date(2026, 11, 23, 15, 40, 30).getTime());
+    expect(planned[0].isPast).toBe(false);
+  });
+
   test("collects reminders from unfinished checklist items only", () => {
     const reminders = collectMemoReminders(memo({
       contentMarkdown: [

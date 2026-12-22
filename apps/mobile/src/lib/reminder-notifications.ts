@@ -89,6 +89,11 @@ const readScheduledIdentifiers = async (): Promise<string[]> => {
  * Replace the scheduled reminders with the current plan. Returns what changed
  * so the UI can show an honest status. Never throws: a notification failure
  * must not break note sync.
+ *
+ * `requestPermission` defaults to true: a note that actually carries an
+ * upcoming reminder is itself the user-visible intent, so the system dialog
+ * is only reachable when there is something to deliver. Passing `false` keeps
+ * the old passive behaviour for callers that must not prompt.
  */
 export const syncReminderNotifications = async (
   memos: readonly MemoDetail[],
@@ -102,12 +107,14 @@ export const syncReminderNotifications = async (
     await ensureAndroidChannel();
     let permission = await getReminderPermission();
     let permissionRequested = false;
-    if (permission === "undetermined" && options.requestPermission) {
+    const planned = planReminderNotifications(memos, { now: options.now });
+    // Only ask when a reminder is actually pending, so an empty notebook never
+    // triggers a permission dialog.
+    if (permission === "undetermined" && (options.requestPermission ?? true) && planned.length > 0) {
       permission = await requestReminderPermission();
       permissionRequested = true;
     }
 
-    const planned = planReminderNotifications(memos, { now: options.now });
     const existing = await readScheduledIdentifiers();
     if (permission !== "granted") {
       // Without permission nothing can fire; drop stale alarms so a later

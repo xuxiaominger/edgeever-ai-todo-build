@@ -128,6 +128,7 @@ import { useNotebookSelectionReconciliation } from "@/hooks/useNotebookSelection
 import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
 import { useWorkspaceMemoRemoval } from "@/hooks/useWorkspaceMemoRemoval";
 import { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
+import { useNoteReminders } from "@/hooks/useNoteReminders";
 import { useWorkspacePaneResize } from "@/hooks/useWorkspacePaneResize";
 import { usePluginMarketplaceCache } from "@/hooks/usePluginMarketplaceCache";
 import { EdgeEverPluginHost, type RegisteredPluginPanel } from "@/lib/plugins/plugin-host";
@@ -2639,6 +2640,18 @@ export const WorkspaceApp = ({
     return pluginHost.setNavigationAdapter({ openNote: handleOpenPluginNote });
   }, [handleOpenPluginNote, pluginHost]);
 
+  // Note reminders (`[remind:: ...]`) fire app-wide, on web and desktop, at the
+  // exact second planned by the shared rules. Opening the note reuses the same
+  // path as plugin navigation so the editor lands on the right note.
+  const openReminderNote = useCallback((memoId: string) => {
+    void repository.getMemo(memoId)
+      .then(({ memo }) => {
+        if (!memo.isDeleted) handleOpenPluginNote(memo.id, memo.notebookId);
+      })
+      .catch(() => {});
+  }, [handleOpenPluginNote, repository]);
+  const noteReminders = useNoteReminders(localDataScope, repository, openReminderNote);
+
   useEffect(() => {
     return pluginHost.setNotificationAdapter({
       permission: () => {
@@ -3333,6 +3346,51 @@ export const WorkspaceApp = ({
         <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center" role="status" aria-live="polite">
           <div className="rounded-full border border-slate-200 bg-card px-4 py-2 text-sm font-medium text-slate-700 shadow-lg">
             {wechatImportsInProgress > 0 ? t("memoList.importWeChatInProgress") : t("memoList.importSharedFileInProgress")}
+          </div>
+        </div>
+      )}
+      {noteReminders.banner && (
+        <div
+          className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-emerald-200 bg-card p-3.5 shadow-xl"
+          role="alertdialog"
+          aria-live="assertive"
+        >
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <Bell className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-slate-900">{noteReminders.banner.title}</div>
+              <div className="mt-0.5 text-xs text-slate-700">{noteReminders.banner.body}</div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="solid"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={noteReminders.openBannerNote}
+                >
+                  {t("memoList.openMemo")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-slate-500"
+                  onClick={noteReminders.dismissBanner}
+                >
+                  {t("common.close")}
+                </Button>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={t("common.close")}
+              onClick={noteReminders.dismissBanner}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       )}

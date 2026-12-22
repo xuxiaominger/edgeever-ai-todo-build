@@ -142,6 +142,29 @@ macOS DMG/ZIP 构件。
 - `scripts/ensure-productivity-bundle.mjs`：构建时若缺少资源包则从构建仓库的
   预发布资源下载带桥接的版本。
 
+## Android 笔记提醒通知
+
+Android 端会把笔记里的 `[remind:: ...]` 提醒投递为**系统本地通知**（`expo-notifications`，
+无需推送服务、Firebase 或服务端定时任务）：
+
+- **触发条件**：未完成的复选框项带 `[remind:: YYYY-MM-DD[ HH:mm]]`（或中文键 `[提醒::]`），
+  且时间在**未来 14 天内**。只有日期时按当地 09:00 提醒；已过期、已完成、已删除笔记、
+  超出窗口的提醒都不会预约。
+- **重新规划的时机**：每次本地镜像同步完成、App 回到前台、以及笔记保存成功后立即重算；
+  预约集合只在内容变化时替换，避免每次同步都重排闹钟。数量上限 64 条，按时间从近到远。
+- **系统集成**：`AndroidManifest` 声明 `POST_NOTIFICATIONS` 与 `VIBRATE`；通知渠道
+  `edgeever-reminders`（重要性「高」，带声音与震动）由 App 启动时创建；
+  `NotificationsService` 监听 `BOOT_COMPLETED` / `QUICKBOOT_POWERON`，手机重启后
+  自动恢复已预约的提醒，App 被杀也不影响到点弹出。
+- **权限**：Android 13+ 需要用户授予通知权限。未授权时不会预约任何通知（并清除旧闹钟），
+  授权后按当前计划重新预约。
+- **单向且不影响笔记**：通知只读取笔记内容，不会修改笔记；点击通知可打开对应笔记。
+
+相关代码：`apps/mobile/src/lib/reminder-plan.ts`（纯规划逻辑，含单元测试
+`reminder-plan.test.mjs`）与 `apps/mobile/src/lib/reminder-notifications.ts`
+（权限、渠道、预约与去重）；接入点为 `apps/mobile/src/hooks/useMobileLocalMirrorSync.ts`
+与 `apps/mobile/src/screens/WorkspaceScreen.tsx`。
+
 ## 边界与已知限制
 
 - 桌面端打包在 Electron 里的是 Super Productivity 的 **Web 版本**。依赖
@@ -200,5 +223,14 @@ reverse sync are not implemented. Desktop packaging uses upstream's web mode
 include upstream's Capacitor native plugins, and iOS was not part of this
 delivery. Super Productivity's own local-first data and sync providers remain
 unchanged; the EdgeEver note database does not store Super Productivity task
-state. The upstream MIT licence and bundle metadata (including the bridge
+state. On Android, `[remind:: ...]` fields on unfinished checklist items are delivered as
+on-device notifications through expo-notifications (no push service, Firebase or
+server cron): reminders inside a 14-day window are scheduled after every mirror
+sync, on foreground and right after a note save, the Android channel
+`edgeever-reminders` is created on launch, and `NotificationsService` restores
+scheduled reminders after a reboot. Past, completed, deleted and out-of-window
+reminders are never scheduled; without the notification permission nothing is
+scheduled.
+
+The upstream MIT licence and bundle metadata (including the bridge
 version/protocol/SHA-256) are shipped alongside the generated assets.

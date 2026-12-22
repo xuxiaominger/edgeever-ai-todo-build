@@ -68,7 +68,9 @@
     "./note-import/types": "./src/note-import/types.ts",
     "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
     "./connectors": "./src/connectors.ts",
-    "./search-segmentation": "./src/search-segmentation.ts"
+    "./search-segmentation": "./src/search-segmentation.ts",
+    "./reminder-plan": "./src/reminder-plan.ts",
+    "./reminder-scheduler": "./src/reminder-scheduler.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

@@ -81,6 +81,7 @@ import { MobileCreateChoiceModal, MobileTemplatePickerModal } from "../component
 import { ProductivityScreen } from "./ProductivityScreen";
 import { listLocalTodoMemos } from "../lib/local-mirror";
 import { syncReminderNotifications } from "../lib/reminder-notifications";
+import { useReminderNotificationResponse } from "../hooks/useReminderNotificationResponse";
 import { useMobileTheme } from "../lib/mobile-theme";
 import { useMobileUpdateAvailable } from "../lib/mobile-update";
 import { type MobileCreateMemoSeed } from "../lib/mobile-templates";
@@ -551,6 +552,14 @@ export const WorkspaceScreen = ({
       // Reminder scheduling is best-effort and must not affect note editing.
     }
   }, [dataScope]);
+
+  // Tapping a reminder notification opens its note, not just the app.
+  useReminderNotificationResponse(useCallback((memoId: string) => {
+    setImageShareFromList(false);
+    setActiveView("notes");
+    setMemoView("notebook");
+    setSelectedMemoId(memoId);
+  }, []));
 
   const openProductivity = () => {
     setSearchText("");

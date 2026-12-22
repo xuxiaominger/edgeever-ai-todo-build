@@ -92,7 +92,7 @@ const TASK_MARKDOWN_HINT = /(?:^|\n)\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[[ xX]\]/;
 const TASK_FIELD_PATTERN = /\[([A-Za-z][A-Za-z0-9_-]*)::\s*([^\]]*?)\s*\]/g;
 const KNOWN_TASK_FIELDS = new Set(["due", "scheduled", "remind", "priority"]);
 const TASK_ID_PATTERN = /^ee_([0-9a-f]{16})_(\d+)$/;
-const DATE_TIME_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?$/;
+const DATE_TIME_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 
 const hash32 = (text: string, seed: number): string => {
   let hash = seed >>> 0;
@@ -210,8 +210,9 @@ export const parseProductivityTaskDate = (value: string | undefined): ParsedProd
   if (match[4] === undefined || match[5] === undefined) return { day };
   const hour = Number(match[4]);
   const minute = Number(match[5]);
-  if (hour > 23 || minute > 59) return null;
-  const timeMs = new Date(year, month - 1, dayOfMonth, hour, minute, 0, 0).getTime();
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  const timeMs = new Date(year, month - 1, dayOfMonth, hour, minute, second, 0).getTime();
   return Number.isFinite(timeMs) ? { day, timeMs } : null;
 };
 

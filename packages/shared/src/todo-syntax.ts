@@ -28,8 +28,12 @@ type DateMatch = {
   evening?: boolean;
 };
 
-type TimeMatch = { hour: number; minute: number; rest: string; explicit: boolean };
-type TemporalMatch = { date: Date; hour: number | null; minute: number | null; rest: string };
+type TimeMatch = { hour: number; minute: number; second: number; rest: string; explicit: boolean };
+/** `rejected` marks text that clearly is a clock time but is out of range. */
+type TimeParse = TimeMatch | { rejected: true };
+type TemporalMatch = { date: Date; hour: number | null; minute: number | null; second: number | null; rest: string };
+/** A relative offset ("30秒后") resolves to an exact instant, not a clock time. */
+type RelativeMatch = { at: Date; rest: string } | { rejected: true };
 
 const CHINESE_DIGITS: Record<string, number> = {
   零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
@@ -77,11 +81,43 @@ const makeLocalDate = (year: number, month: number, day: number): Date | null =>
 const pad2 = (value: number) => String(value).padStart(2, "0");
 const formatDate = (date: Date) =>
   `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-const formatDateTime = (date: Date, hour: number, minute: number) =>
-  `${formatDate(date)} ${pad2(hour)}:${pad2(minute)}`;
+/** Seconds are only emitted when non-zero, so existing minute-precision output is unchanged. */
+const formatDateTime = (date: Date, hour: number, minute: number, second = 0) =>
+  `${formatDate(date)} ${pad2(hour)}:${pad2(minute)}${second ? `:${pad2(second)}` : ""}`;
 
 const trimLeadingSeparators = (value: string) =>
   value.replace(/^[\s,，、:：]+/u, "").trimStart();
+
+const RELATIVE_UNIT_MS: Record<string, number> = {
+  秒: 1_000,
+  秒钟: 1_000,
+  分: 60_000,
+  分钟: 60_000,
+  分鐘: 60_000,
+  小时: 3_600_000,
+  小時: 3_600_000,
+  钟头: 3_600_000,
+  鐘頭: 3_600_000,
+};
+
+/**
+ * Parse "30秒后" / "5分钟后" / "2小时后" into an exact instant. Offsets keep
+ * sub-minute precision, which a clock-time phrase cannot express.
+ */
+const consumeRelativeOffset = (input: string, now: Date): RelativeMatch | null => {
+  const match = /^(\d+|[零〇一二两三四五六七八九十百]+)\s*(秒钟|秒|分钟|分鐘|分|小时|小時|钟头|鐘頭)\s*(?:之)?后/u.exec(input);
+  if (!match) return null;
+  const count = parseNumberText(match[1]!);
+  const unitMs = RELATIVE_UNIT_MS[match[2]!];
+  if (count === null || count < 0 || unitMs === undefined) return { rejected: true };
+  const deltaMs = count * unitMs;
+  // Cap at ~1 year so a typo cannot schedule an absurd instant.
+  if (!Number.isFinite(deltaMs) || deltaMs > 366 * 24 * 60 * 60 * 1000) return { rejected: true };
+  return {
+    at: new Date(now.getTime() + deltaMs),
+    rest: trimLeadingSeparators(input.slice(match[0].length)),
+  };
+};
 
 const consumeDatePrefix = (input: string, now: Date): DateMatch | null => {
   const fullDate = /^(\d{4})\s*(?:年|[-/.])\s*(\d{1,2})\s*(?:月|[-/.])\s*(\d{1,2})\s*(?:日|号)?/u.exec(input);
@@ -149,7 +185,7 @@ const applyPeriod = (hour: number, period: string): number | null => {
   return result >= 0 && result <= 23 ? result : null;
 };
 
-const consumeTimePrefix = (input: string, defaultEvening: boolean): TimeMatch | null => {
+const consumeTimePrefix = (input: string, defaultEvening: boolean): TimeParse | null => {
   let rest = input;
   let period = "";
   let explicitPeriod = false;
@@ -165,58 +201,89 @@ const consumeTimePrefix = (input: string, defaultEvening: boolean): TimeMatch | 
 
   let hour: number | null = null;
   let minute = 0;
+  let second = 0;
   let consumed = 0;
-  const colonTime = /^(\d{1,2})\s*[:：]\s*(\d{2})(?!\d)/u.exec(rest);
+  // `HH:mm` and `HH:mm:ss`. The trailing guard rejects a dangling `:3`, so a
+  // malformed seconds part fails loudly instead of silently firing early.
+  const colonTime = /^(\d{1,2})\s*[:：]\s*(\d{2})(?:\s*[:：]\s*(\d{2}))?(?!\s*[:：]?\d)/u.exec(rest);
   if (colonTime) {
     hour = Number(colonTime[1]);
     minute = Number(colonTime[2]);
+    second = colonTime[3] === undefined ? 0 : Number(colonTime[3]);
     consumed = colonTime[0].length;
   } else {
     const dotTime = new RegExp(
-      `^(\\d{1,2}|${CHINESE_NUMBER_PATTERN})\\s*[点时](?:\\s*(?:(半)|(\\d{1,2}|${CHINESE_NUMBER_PATTERN})\\s*分?))?钟?`,
+      `^(\\d{1,2}|${CHINESE_NUMBER_PATTERN})\\s*[点时]钟?(?:\\s*(?:(半)|(\\d{1,2}|${CHINESE_NUMBER_PATTERN})\\s*分?))?(?:\\s*(\\d{1,2}|${CHINESE_NUMBER_PATTERN})\\s*秒)?`,
       "u",
     ).exec(rest);
     if (dotTime) {
       hour = parseNumberText(dotTime[1]!);
       if (dotTime[2] === "半") minute = 30;
       else if (dotTime[3]) minute = parseNumberText(dotTime[3]) ?? -1;
+      if (dotTime[4]) second = parseNumberText(dotTime[4]) ?? -1;
       consumed = dotTime[0].length;
     }
   }
-  if (hour === null || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  if (hour === null) return null;
+  // A recognized but out-of-range clock time is rejected outright. Returning
+  // null here used to drop the whole phrase, leaving "三点四十分60秒" inside the
+  // task title and silently scheduling a date-only reminder.
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return { rejected: true };
   if (period) {
     const adjusted = applyPeriod(hour, period);
-    if (adjusted === null) return null;
+    if (adjusted === null) return { rejected: true };
     hour = adjusted;
   }
-  return { hour, minute, rest: trimLeadingSeparators(rest.slice(consumed)), explicit: explicitPeriod || Boolean(colonTime) };
+  return {
+    hour,
+    minute,
+    second,
+    rest: trimLeadingSeparators(rest.slice(consumed)),
+    explicit: explicitPeriod || Boolean(colonTime),
+  };
 };
 
-const parseTemporalPrefix = (input: string, now: Date): TemporalMatch | null => {
+/** `rejected` propagates an out-of-range clock time so the whole line fails. */
+const parseTemporalPrefix = (input: string, now: Date): TemporalMatch | { rejected: true } | null => {
+  // A relative offset wins over calendar parsing: it already is an instant.
+  const relative = consumeRelativeOffset(input.trimStart(), now);
+  if (relative && "rejected" in relative) return { rejected: true };
+  if (relative) {
+    return {
+      date: relative.at,
+      hour: relative.at.getHours(),
+      minute: relative.at.getMinutes(),
+      second: relative.at.getSeconds(),
+      rest: trimLeadingSeparators(relative.rest.replace(/^(?:之前|以前|前)/u, "")),
+    };
+  }
   const dateMatch = consumeDatePrefix(input, now);
   const restAfterDate = dateMatch?.rest ?? input.trimStart();
-  const timeMatch = consumeTimePrefix(restAfterDate, Boolean(dateMatch?.evening));
+  const timeParse = consumeTimePrefix(restAfterDate, Boolean(dateMatch?.evening));
+  if (timeParse && "rejected" in timeParse) return { rejected: true };
+  const timeMatch = timeParse;
   if (!dateMatch && !timeMatch) return null;
   if (!dateMatch && timeMatch && !timeMatch.explicit) return null;
 
   let date = dateMatch?.date ?? null;
   const hour = timeMatch?.hour ?? null;
   const minute = timeMatch?.minute ?? null;
+  const second = timeMatch?.second ?? null;
   if (!date && hour !== null) {
     const today = startOfLocalDay(now);
-    const candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute ?? 0);
+    const candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute ?? 0, second ?? 0);
     date = candidate.getTime() <= now.getTime() ? addDays(today, 1) : today;
   }
   if (!date) return null;
 
   if (timeMatch && dateMatch?.weekdayWithoutPrefix && hour !== null) {
-    const candidate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute ?? 0);
+    const candidate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour, minute ?? 0, second ?? 0);
     if (candidate.getTime() <= now.getTime()) date = addDays(date, 7);
   }
 
   let rest = timeMatch ? timeMatch.rest : restAfterDate;
   rest = trimLeadingSeparators(rest.replace(/^(?:之前|以前|前)/u, ""));
-  return { date, hour, minute, rest };
+  return { date, hour, minute, second, rest };
 };
 
 const FIELD_ALIASES: Record<string, keyof TodoSyntaxTask> = {
@@ -329,13 +396,31 @@ const PRIORITY_BY_TEXT: Record<string, TodoSyntaxPriority> = {
   lowest: "lowest", 最低: "lowest", 最低级: "lowest",
 };
 
+/**
+ * An explicit "remind me" verb in the task text means the user asked to be
+ * notified, not merely to record a deadline. Without this, `提醒我吃饭` only
+ * produced a `due` field and no notification ever fired.
+ */
+const REMINDER_VERB_PATTERN = /^(?:请|麻烦|记得|别忘了|不要忘记)?\s*(?:提醒我|提醒一下我|提醒我们|叫我|通知我|remind me to|remind me)\s*/iu;
+
+const stripReminderVerb = (description: string): { text: string; asked: boolean } => {
+  const match = REMINDER_VERB_PATTERN.exec(description);
+  if (!match) return { text: description, asked: false };
+  const text = trimLeadingSeparators(description.slice(match[0].length));
+  // Keep the original text if stripping would leave nothing behind.
+  return text ? { text, asked: true } : { text: description, asked: false };
+};
+
 const parseFieldTemporal = (value: string, now: Date): TemporalMatch | null => {
   const temporal = parseTemporalPrefix(value, now);
-  return temporal && !temporal.rest.trim() ? temporal : null;
+  if (!temporal || "rejected" in temporal) return null;
+  return temporal.rest.trim() ? null : temporal;
 };
 
 const formatTemporal = (temporal: TemporalMatch) =>
-  temporal.hour === null ? formatDate(temporal.date) : formatDateTime(temporal.date, temporal.hour, temporal.minute ?? 0);
+  temporal.hour === null
+    ? formatDate(temporal.date)
+    : formatDateTime(temporal.date, temporal.hour, temporal.minute ?? 0, temporal.second ?? 0);
 
 export const parseTodoSyntax = (input: string, now = new Date()): TodoSyntaxTask | null => {
   const fields: Partial<Record<keyof TodoSyntaxTask, string>> = {};
@@ -349,13 +434,17 @@ export const parseTodoSyntax = (input: string, now = new Date()): TodoSyntaxTask
     .replace(/\s+/gu, " ")
     .trim();
 
-  const temporal = parseTemporalPrefix(body, now);
+  const temporalParse = parseTemporalPrefix(body, now);
+  // An out-of-range clock time must fail the line, not degrade into a plain
+  // task whose title still contains the time words.
+  if (temporalParse && "rejected" in temporalParse) return null;
+  const temporal = temporalParse;
   if (!temporal && !body) return null;
 
   let due: string | undefined = temporal
     ? temporal.hour === null
       ? formatDate(temporal.date)
-      : formatDateTime(temporal.date, temporal.hour, temporal.minute ?? 0)
+      : formatDateTime(temporal.date, temporal.hour, temporal.minute ?? 0, temporal.second ?? 0)
     : undefined;
   let remind: string | undefined;
   let scheduled: string | undefined;
@@ -374,8 +463,8 @@ export const parseTodoSyntax = (input: string, now = new Date()): TodoSyntaxTask
     const parsed = parseFieldTemporal(fields.remind, now);
     if (!parsed) return null;
     remind = parsed.hour === null
-      ? formatDateTime(parsed.date, 9, 0)
-      : formatDateTime(parsed.date, parsed.hour, parsed.minute ?? 0);
+      ? formatDateTime(parsed.date, 9, 0, 0)
+      : formatDateTime(parsed.date, parsed.hour, parsed.minute ?? 0, parsed.second ?? 0);
   }
   if ("scheduled" in fields) {
     if (!fields.scheduled) return null;
@@ -400,8 +489,14 @@ export const parseTodoSyntax = (input: string, now = new Date()): TodoSyntaxTask
     if (!priority) return null;
   }
 
-  const description = trimLeadingSeparators(temporal ? temporal.rest : body);
-  if (!description) return null;
+  const rawDescription = trimLeadingSeparators(temporal ? temporal.rest : body);
+  if (!rawDescription) return null;
+  const { text: description, asked } = stripReminderVerb(rawDescription);
+  // "提醒我…" with a known instant implies a reminder at that instant, unless
+  // an explicit [remind::] field already decided otherwise.
+  if (asked && remind === undefined && !("remind" in fields) && temporal?.hour !== null && temporal?.hour !== undefined) {
+    remind = formatDateTime(temporal.date, temporal.hour, temporal.minute ?? 0, temporal.second ?? 0);
+  }
   return {
     description,
     ...(due ? { due } : {}),

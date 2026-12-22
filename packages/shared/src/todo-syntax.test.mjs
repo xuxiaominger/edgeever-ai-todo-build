@@ -80,4 +80,85 @@ describe("local slash task syntax", () => {
       remind: "2026-12-22 14:30",
     });
   });
+
+  test("keeps second precision in reminders and due times", () => {
+    // The reported case: seconds must survive, and must not leak into the title.
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 明天下午三点四十分30秒]", NOW))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-22 15:40:30]");
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15:40:30]", NOW))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-23 15:40:30]");
+    expect(convertTodoSyntaxLine("/ 明天下午三点四十分30秒提醒我吃饭", NOW))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 15:40:30] [remind:: 2026-12-22 15:40:30]");
+    expect(convertTodoSyntaxLine("/ 明天 15:40:30 吃饭", NOW))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 15:40:30]");
+    // Chinese numerals and the 提醒 alias work with seconds too.
+    expect(convertTodoSyntaxLine("/ 吃饭 [提醒:: 明天下午3点40分30秒]", NOW))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-22 15:40:30]");
+    expect(convertTodoSyntaxLine("/ 明天下午三点四十分三十秒 吃饭", NOW))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 15:40:30]");
+    // Full-width colons are accepted like the minute form.
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15：40：30]", NOW))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-23 15:40:30]");
+  });
+
+  test("zero seconds keep the minute-only output and bad seconds are rejected", () => {
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15:40:00]", NOW))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-23 15:40]");
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15:40:60]", NOW)).toBeNull();
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15:40:99]", NOW)).toBeNull();
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 2026-12-23 15:40:3]", NOW)).toBeNull();
+    expect(convertTodoSyntaxLine("/ 明天下午三点四十分60秒 吃饭", NOW)).toBeNull();
+  });
+
+  test("a time-only reminder rolls to tomorrow using second precision", () => {
+    // 15:40:30 already passed at 15:40:45 → next day, not silently today.
+    const now = new Date(2026, 11, 21, 15, 40, 45);
+    expect(convertTodoSyntaxLine("/ 15:40:30 吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 15:40:30]");
+    // Still 15s away at 15:40:15 → stays today.
+    expect(convertTodoSyntaxLine("/ 15:40:30 吃饭", new Date(2026, 11, 21, 15, 40, 15)))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-21 15:40:30]");
+  });
+
+  test("relative offsets keep sub-minute precision", () => {
+    const now = new Date(2026, 11, 22, 13, 25, 0);
+    // "提醒我" implies a reminder, so the verb is stripped from the title.
+    expect(convertTodoSyntaxLine("/ 30秒后提醒我吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 13:25:30] [remind:: 2026-12-22 13:25:30]");
+    expect(convertTodoSyntaxLine("/ 吃饭 [remind:: 30秒后]", now))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-22 13:25:30]");
+    expect(convertTodoSyntaxLine("/ 吃饭 [提醒:: 90秒后]", now))
+      .toBe("- [ ] 吃饭 [remind:: 2026-12-22 13:26:30]");
+    expect(convertTodoSyntaxLine("/ 三十秒后 吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 13:25:30]");
+    expect(convertTodoSyntaxLine("/ 5分钟后吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 13:30]");
+    expect(convertTodoSyntaxLine("/ 2小时后吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 15:25]");
+    // Crossing midnight and a month boundary stays exact.
+    expect(convertTodoSyntaxLine("/ 30秒后 吃饭", new Date(2026, 11, 31, 23, 59, 45)))
+      .toBe("- [ ] 吃饭 [due:: 2027-01-01 00:00:15]");
+    // An absurd offset is rejected rather than scheduled.
+    expect(convertTodoSyntaxLine("/ 999999999秒后 吃饭", now)).toBeNull();
+  });
+
+  test("an explicit remind-me verb schedules a notification, not just a deadline", () => {
+    const now = new Date(2026, 11, 22, 13, 50, 0);
+    // The reported request: this must actually remind, at the exact second.
+    expect(convertTodoSyntaxLine("/ 明天下午三点四十分30秒提醒我吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-23 15:40:30] [remind:: 2026-12-23 15:40:30]");
+    expect(convertTodoSyntaxLine("/ 30秒后提醒我吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-22 13:50:30] [remind:: 2026-12-22 13:50:30]");
+    expect(convertTodoSyntaxLine("/ 明天下午三点四十分30秒 叫我吃饭", now))
+      .toBe("- [ ] 吃饭 [due:: 2026-12-23 15:40:30] [remind:: 2026-12-23 15:40:30]");
+    // An explicit remind field still wins over the implied one.
+    expect(convertTodoSyntaxLine("/ 明天15:00提醒我开会 [remind:: 明天 14:30]", now))
+      .toBe("- [ ] 开会 [due:: 2026-12-23 15:00] [remind:: 2026-12-23 14:30]");
+    // A date-only reminder keeps the 09:00 default rather than inventing a time.
+    expect(convertTodoSyntaxLine("/ 明天提醒我交周报", now))
+      .toBe("- [ ] 交周报 [due:: 2026-12-23]");
+    // Plain tasks are untouched: no verb, no implied reminder.
+    expect(convertTodoSyntaxLine("/ 明天15:00 开会", now))
+      .toBe("- [ ] 开会 [due:: 2026-12-23 15:00]");
+  });
 });

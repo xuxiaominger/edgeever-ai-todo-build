@@ -23,6 +23,7 @@ export * from "./pdf-attachment";
 export * from "./poster";
 export * from "./productivity-task-sync";
 export * from "./public-demo";
+export * from "./reminder-plan";
 export * from "./resource-links";
 export * from "./schemas";
 export * from "./search-segmentation";
