@@ -20,6 +20,13 @@ import {
  * mirror sync first so the bridge does not publish an empty snapshot that
  * would clear tasks already present in Super Productivity.
  */
+/**
+ * Marker injected before the WebView document loads. It tells the bundled
+ * bridge that this top-level document is hosted by EdgeEver so it installs and
+ * accepts snapshots through `window.__edgeeverProductivityBridge.receive`.
+ */
+export const EDGE_EVER_HOST_MARKER_SCRIPT = "window.__edgeeverProductivityHost=true;true;";
+
 export type BuiltMobileProductivitySnapshot = {
   snapshot: ProductivityTaskSnapshot;
   digest: string;

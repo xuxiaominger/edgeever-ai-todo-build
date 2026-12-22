@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  EDGE_EVER_HOST_MARKER_SCRIPT,
   buildMobileProductivitySnapshot,
   createProductivityBridgeInjectScript,
   parseMobileProductivityBridgeEvent,
@@ -56,6 +57,13 @@ describe("mobile productivity task bridge", () => {
     const script = createProductivityBridgeInjectScript(buildMobileProductivitySnapshot([]).message);
     expect(() => new Function("window", script)({})).not.toThrow();
     expect(() => new Function("window", script)({ __edgeeverProductivityBridge: { receive() { throw new Error("x"); } } })).not.toThrow();
+  });
+
+  test("the host marker script only sets the marker flag and cannot throw", () => {
+    expect(EDGE_EVER_HOST_MARKER_SCRIPT).toBe("window.__edgeeverProductivityHost=true;true;");
+    const scope = {};
+    expect(() => new Function("window", EDGE_EVER_HOST_MARKER_SCRIPT)(scope)).not.toThrow();
+    expect(scope).toEqual({ __edgeeverProductivityHost: true });
   });
 
   test("parses bridge ready/applied messages and ignores everything else", () => {

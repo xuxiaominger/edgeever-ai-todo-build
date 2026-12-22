@@ -107,7 +107,8 @@ describe("injected bridge source contract", () => {
   });
   test("only accepts snapshots from the parent window or its own validated receiver", () => {
     expect(bridge).toContain("if (event.source !== window.parent) return;");
-    expect(bridge).toContain("if (!embedded && !reactNativeWebView) return;");
+    expect(bridge).toContain("__edgeeverProductivityHost");
+    expect(bridge).toContain("if (!embedded && !reactNativeWebView && !edgeEverHost) return;");
     expect(bridge).not.toContain("eval(");
   });
 });

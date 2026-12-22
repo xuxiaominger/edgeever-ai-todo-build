@@ -20,6 +20,7 @@ export const loadMobileProductivityTaskMemos = async (
 };
 
 export {
+  EDGE_EVER_HOST_MARKER_SCRIPT,
   buildMobileProductivitySnapshot,
   createProductivityBridgeInjectScript,
   parseMobileProductivityBridgeEvent,

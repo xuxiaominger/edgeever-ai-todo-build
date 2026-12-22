@@ -387,7 +387,13 @@ export const installEdgeEverProductivityBridge = (injector: Injector): void => {
   const reactNativeWebView = (
     window as unknown as { ReactNativeWebView?: { postMessage?: (value: string) => void } }
   ).ReactNativeWebView;
-  if (!embedded && !reactNativeWebView) return;
+  // Android: the WebView document is top-level. The EdgeEver shell injects
+  // `window.__edgeeverProductivityHost = true` before content load so the
+  // bridge installs even when the WebView library does not expose
+  // `ReactNativeWebView`; the host then pushes snapshots with `receive()`.
+  const edgeEverHost =
+    (window as unknown as { __edgeeverProductivityHost?: unknown }).__edgeeverProductivityHost === true;
+  if (!embedded && !reactNativeWebView && !edgeEverHost) return;
 
   const store = injector.get(Store) as Store<RootState>;
   const dataInit = injector.get(DataInitStateService);

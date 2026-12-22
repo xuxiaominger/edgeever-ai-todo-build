@@ -93,10 +93,11 @@ export const ProductivityWorkspacePage = ({ userId = null }: { userId?: string |
     async (force: boolean): Promise<void> => {
       if (!mountedRef.current) return;
       if (assetState !== "available") return;
-      if (bridgeProtocolRef.current !== PRODUCTIVITY_TASK_BRIDGE_PROTOCOL) {
-        // The bridge has not announced ready yet: a note change is remembered
-        // by the digest comparison when it does.
-        if (force) setTaskSync((state) => (state === "error" ? state : "idle"));
+      // A forced push also runs before the bridge announced ready: the message
+      // is ignored by a document without the bridge (old bundle) and queued by
+      // the bridge once it exists, so a lost ready message cannot stall sync.
+      if (bridgeProtocolRef.current !== PRODUCTIVITY_TASK_BRIDGE_PROTOCOL && !force) {
+        // A note change is remembered by the digest comparison once ready.
         return;
       }
       const scope = scopeRef.current;

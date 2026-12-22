@@ -8,6 +8,7 @@ import { SAFE_DOM_WEBVIEW_PROPS } from "../lib/mobile-dom";
 import { getMobileCatalog, useMobileLocale } from "../lib/mobile-locale";
 import { isSameProductivityOrigin, resolveMobileProductivityUrl } from "../lib/productivity-url";
 import {
+  EDGE_EVER_HOST_MARKER_SCRIPT,
   buildMobileProductivitySnapshot,
   createProductivityBridgeInjectScript,
   loadMobileProductivityTaskMemos,
@@ -83,12 +84,17 @@ export const ProductivityScreen = ({ baseUrl, onClose, client = null, dataScope 
 
   const startSync = useCallback(
     async (force: boolean): Promise<void> => {
-      if (!mountedRef.current || !bridgeReadyRef.current) return;
+      if (!mountedRef.current) return;
+      // A forced push also runs before the bridge announced ready: the injected
+      // call is a harmless no-op until the bridge exists, and it guarantees a
+      // freshly loaded WebView gets its snapshot even if the ready message was
+      // lost (for example when ReactNativeWebView is unavailable).
+      if (!bridgeReadyRef.current && !force) return;
       const scope = scopeRef.current;
       if (!scope) return;
       try {
         const memos = await loadMobileProductivityTaskMemos(clientRef.current, scope);
-        if (!mountedRef.current || !bridgeReadyRef.current) return;
+        if (!mountedRef.current) return;
         const requestId = `ee-m-${reloadKey}-${++requestCounterRef.current}`;
         const built = buildMobileProductivitySnapshot(memos, requestId);
         const shouldPost = force || built.digest !== lastDigestRef.current || lastDigestRef.current === null;
@@ -264,6 +270,7 @@ export const ProductivityScreen = ({ baseUrl, onClose, client = null, dataScope 
               ref={webViewRef}
               {...SAFE_DOM_WEBVIEW_PROPS}
               source={{ uri: appUrl }}
+              injectedJavaScriptBeforeContentLoaded={EDGE_EVER_HOST_MARKER_SCRIPT}
               style={styles.webView}
               javaScriptEnabled
               domStorageEnabled
