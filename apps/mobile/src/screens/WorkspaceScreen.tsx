@@ -79,6 +79,8 @@ import { beginEditorStartup, markStartup } from "../lib/startup-performance";
 import MobileWebClipCapture from "../components/MobileWebClipCapture";
 import { MobileCreateChoiceModal, MobileTemplatePickerModal } from "../components/MobileTemplatePicker";
 import { ProductivityScreen } from "./ProductivityScreen";
+import { listLocalTodoMemos } from "../lib/local-mirror";
+import { syncReminderNotifications } from "../lib/reminder-notifications";
 import { useMobileTheme } from "../lib/mobile-theme";
 import { useMobileUpdateAvailable } from "../lib/mobile-update";
 import { type MobileCreateMemoSeed } from "../lib/mobile-templates";
@@ -540,6 +542,15 @@ export const WorkspaceScreen = ({
       setActiveNotebookId(ALL_NOTES_ID);
     }
   };
+
+  const refreshReminderNotifications = useCallback(async () => {
+    try {
+      const todoMemos = await listLocalTodoMemos(dataScope);
+      if (todoMemos) await syncReminderNotifications(todoMemos.memos);
+    } catch {
+      // Reminder scheduling is best-effort and must not affect note editing.
+    }
+  }, [dataScope]);
 
   const openProductivity = () => {
     setSearchText("");
@@ -1146,6 +1157,9 @@ export const WorkspaceScreen = ({
       await upsertLocalMemo(dataScope, memo);
       applyOptimisticMemoToCache(queryClient, variables.memo, memo);
       void runForcedSync();
+      // A newly saved reminder must be scheduled right away instead of waiting
+      // for the next mirror sync; best-effort and never blocks the editor.
+      void refreshReminderNotifications();
     },
   });
 

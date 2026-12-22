@@ -4,9 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
 import {
   isMobileLocalMirrorInitialized,
+  listLocalTodoMemos,
   syncMobileLocalMirror,
   type MobileBootstrapProgress,
 } from "../lib/local-mirror";
+import { syncReminderNotifications } from "../lib/reminder-notifications";
 
 type MobileClient = ReturnType<typeof createMobileEdgeEverClient>;
 
@@ -66,6 +68,11 @@ export const useMobileLocalMirrorSync = ({
           ]);
           setInitialSyncProgress(null);
         }
+        // Replan local reminder notifications from the freshly synced mirror.
+        // Notes without checklist items cannot carry reminders, so the todo
+        // reader keeps this cheap; failures are swallowed inside the helper.
+        const todoMemos = await listLocalTodoMemos(dataScope);
+        if (todoMemos) await syncReminderNotifications(todoMemos.memos);
       } catch (error) {
         if (active && isInitialSync) {
           setInitialSyncProgress(null);
