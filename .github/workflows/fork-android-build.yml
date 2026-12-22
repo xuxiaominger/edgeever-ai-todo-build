@@ -175,7 +175,9 @@ jobs:
 
       - name: Create GitHub pre-release
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Uses an explicit release token when the repository default
+          # GITHUB_TOKEN is read-only; otherwise the built-in token.
+          GH_TOKEN: ${{ secrets.EDGEEVER_RELEASE_TOKEN || github.token }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
           FORK_ANDROID_SIGNER_SHA256: ${{ secrets.FORK_ANDROID_SIGNER_SHA256 }}
         run: |
